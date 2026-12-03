@@ -28,6 +28,7 @@ const SchoolAdminSettingsScreen = screens.lazyScreen(() => import('../screens/sc
 const SchoolAdminImportHistoryScreen = screens.lazyScreen(() => import('../screens/school-admin/import-history/SchoolAdminImportHistoryScreen'));
 const SchoolAdminBulkImportScreen = screens.lazyScreen(() => import('../screens/school-admin/bulk-import/SchoolAdminBulkImportScreen'));
 const SchoolAdminAddStudentScreen = screens.lazyScreen(() => import('../screens/school-admin/students/SchoolAdminAddStudentScreen'));
+const SchoolAdminStudentDetailsScreen = screens.lazyScreen(() => import('../screens/school-admin/students/SchoolAdminStudentDetailsScreen'));
 const SchoolAdminGradesSectionsScreen = screens.lazyScreen(() => import('../screens/school-admin/grades-sections/SchoolAdminGradesSectionsScreen'));
 const SchoolAdminClassesScreen = screens.lazyScreen(() => import('../screens/school-admin/classes/SchoolAdminClassesScreen'));
 const AttendanceScreen = screens.lazyScreen(() => import('../screens/teacher/attendance/TeacherAttendanceScreen'));
@@ -46,7 +47,8 @@ const ResourcesScreen = screens.lazyScreen(() => import('../screens/shared/resou
 export type SchoolAdminDrawerParamList = {
   SchoolAdminDashboard: undefined;
   SchoolAdminPeople: { initialTab?: 'all' | 'student' | 'teacher' | 'parent' } | undefined;
-  SchoolAdminStudents: { openAdd?: boolean; initialStatus?: 'all' | 'invited' | 'active' | 'inactive' | 'archived' } | undefined;
+  SchoolAdminStudents: { openAdd?: boolean; openExisting?: boolean; initialStatus?: 'all' | 'invited' | 'active' | 'inactive' | 'archived' } | undefined;
+  SchoolAdminStudentDetails: { id: string; edit?: boolean };
   SchoolAdminArchivedStudents: { initialStatus?: 'archived' } | undefined;
   SchoolAdminAddStudent: undefined;
   SchoolAdminTeachers: undefined;
@@ -111,6 +113,7 @@ function SchoolAdminPortalNavigator() {
       <Drawer.Screen name="SchoolAdminStudents" component={SchoolAdminStudentsScreen} />
       <Drawer.Screen name="SchoolAdminArchivedStudents" component={SchoolAdminStudentsScreen} initialParams={{ initialStatus: 'archived' }} />
       <Drawer.Screen name="SchoolAdminAddStudent" component={SchoolAdminAddStudentScreen} />
+      <Drawer.Screen name="SchoolAdminStudentDetails" component={SchoolAdminStudentDetailsScreen} />
       <Drawer.Screen name="SchoolAdminTeachers" component={SchoolAdminTeachersScreen} />
       <Drawer.Screen name="SchoolAdminAddTeacher" component={SchoolAdminAddTeacherScreen} />
       <Drawer.Screen name="SchoolAdminEditTeacher" component={SchoolAdminEditTeacherScreen} />
