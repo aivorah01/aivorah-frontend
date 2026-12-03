@@ -89,6 +89,7 @@ export function AddStudentMenu({ onChoose }: { onChoose: (choice: AddStudentChoi
           iconRight={open && !isMobile ? 'chevron-up' : 'chevron-down'}
           onPress={() => (open ? close(false) : openMenu())}
           accessibilityLabel="Add Student, choose how"
+          fullWidth={isMobile}
         />
       </View>
 

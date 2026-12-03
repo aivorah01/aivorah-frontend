@@ -124,7 +124,9 @@ export default function SchoolAdminStudentDetailsScreen({ navigation, route }: a
     try {
       await api.removeFromSchool(detail.id, user.email, reason || undefined);
       setRemoveOpen(false);
-      navigation.navigate('SchoolAdminStudents');
+      navigation.navigate('SchoolAdminStudents', {
+        notice: `${detail.name || 'The student'} was removed from your school. Their Aivorah account is unchanged.`,
+      });
       return null;
     } catch (err: any) {
       return err.message || 'Could not remove this student. Nothing was changed.';
@@ -347,7 +349,7 @@ function makeStyles(colors: AppColors) {
     link: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.primary, textDecorationLine: 'underline' },
     empty: { gap: 14, alignItems: 'flex-start', marginTop: 24 },
     hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20, flexWrap: 'wrap', zIndex: 10 },
-    heroMobile: { flexDirection: 'column', alignItems: 'stretch' },
+    heroMobile: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
     heroLeft: { flexDirection: 'row', alignItems: 'center', gap: 16, flexShrink: 1, minWidth: 0 },
     heroName: { fontFamily: fonts.serif, fontSize: 30, fontWeight: '700', color: colors.textHeading },
     heroMeta: { fontFamily: fonts.sans, fontSize: 15, color: colors.textMuted },

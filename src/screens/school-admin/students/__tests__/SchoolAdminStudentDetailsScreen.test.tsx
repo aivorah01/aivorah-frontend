@@ -61,7 +61,7 @@ test('Remove Student from School: confirm, call the API, go back to the list', a
   expect(await screen.findByTestId('remove-student-dialog')).toBeTruthy();
   await user.press(screen.getByTestId('remove-student-confirm'));
   await waitFor(() => expect(m.removeFromSchool).toHaveBeenCalledWith('s1', 'admin@alpha.test', undefined));
-  expect(n.navigate).toHaveBeenCalledWith('SchoolAdminStudents');
+  expect(n.navigate).toHaveBeenCalledWith('SchoolAdminStudents', { notice: expect.stringMatching(/was removed from your school/) });
 });
 
 test('a failed removal keeps the student and explains it', async () => {

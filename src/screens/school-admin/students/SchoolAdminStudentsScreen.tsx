@@ -103,6 +103,16 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
     }
   }, [route?.params?.openExisting, navigation]);
 
+  // Outcome message handed back by Student Details (e.g. after Remove Student from School).
+  React.useEffect(() => {
+    const msg = route?.params?.notice;
+    if (msg) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- route param, external sync
+      setNotice(msg);
+      navigation?.setParams?.({ notice: undefined });
+    }
+  }, [route?.params?.notice, navigation]);
+
   function toggleSelect(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -201,7 +211,7 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
 
           {/* Search, filters and Add Student */}
           <View style={[styles.toolbar, isMobile && styles.toolbarMobile]}>
-            <View style={[styles.search, isMobile && { maxWidth: undefined }]}>
+            <View style={[styles.search, isMobile && styles.searchMobile]}>
               <Feather name="search" size={18} color={colors.textDim} />
               <TextInput
                 value={query}
@@ -237,7 +247,7 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
               )}
             </View>
             {!isArchivedRoute && (
-              <View style={[styles.addWrap, isMobile && { alignSelf: 'stretch' }]}>
+              <View style={[styles.addWrap, isMobile && { alignSelf: 'stretch', marginLeft: 0 }]}>
                 <AddStudentMenu onChoose={onAddChoice} />
               </View>
             )}
@@ -476,11 +486,13 @@ function makeStyles(colors: AppColors) {
     link: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.primary, textDecorationLine: 'underline' },
 
     toolbar: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12, zIndex: 20, position: 'relative' },
-    toolbarMobile: { flexDirection: 'column', alignItems: 'stretch' },
+    toolbarMobile: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
     search: {
       flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexBasis: 280, maxWidth: 440, minHeight: 44,
       backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 14,
     },
+    // In the phone column, flexBasis would set the height, so drop it there.
+    searchMobile: { maxWidth: undefined, flexBasis: 'auto', flexGrow: 0 },
     searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.sans, fontSize: 15, color: colors.textMain, paddingVertical: 10 },
     filters: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
     filtersMobile: { display: 'flex' as any, flexDirection: 'row', flexWrap: 'wrap' },

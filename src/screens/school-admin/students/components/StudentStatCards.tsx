@@ -27,23 +27,29 @@ export function StudentStatCards({ summary, loading, onFilterStatus }: {
     <View style={[styles.row, isMobile && styles.rowMobile]} testID="student-stat-cards">
       {CARDS.map((c) => {
         const value = summary ? summary[c.key] : null;
-        const Wrapper: any = c.status ? Pressable : View;
-        return (
-          <Wrapper
-            key={c.key}
-            {...(c.status ? {
-              onPress: () => onFilterStatus(c.status!),
-              accessibilityRole: 'button',
-              accessibilityLabel: `${c.label}: ${value ?? 'loading'}. Show these students`,
-            } : { accessibilityLabel: `${c.label}: ${value ?? 'loading'}` })}
-            style={(s: any) => [styles.card, isMobile && styles.cardMobile, isTV && styles.cardTV, s?.hovered && styles.cardHover]}
-          >
+        const base = [styles.card, isMobile && styles.cardMobile, isTV && styles.cardTV];
+        const body = (
+          <>
             <View style={styles.icon}><Feather name={c.icon} size={isTV ? 26 : 20} color={colors.primary} /></View>
             <View style={{ minWidth: 0, flexShrink: 1 }}>
               <Text style={[styles.value, isTV && { fontSize: 34 }]} testID={`stat-${c.key}`}>{loading && value == null ? '—' : value ?? '—'}</Text>
               <Text style={[styles.label, isTV && { fontSize: 17 }]} numberOfLines={1}>{c.label}</Text>
             </View>
-          </Wrapper>
+          </>
+        );
+        // A plain View can't take a style function, so only the pressable cards get hover.
+        return c.status ? (
+          <Pressable
+            key={c.key}
+            onPress={() => onFilterStatus(c.status!)}
+            accessibilityRole="button"
+            accessibilityLabel={`${c.label}: ${value ?? 'loading'}. Show these students`}
+            style={(s: any) => [...base, s?.hovered && styles.cardHover]}
+          >
+            {body}
+          </Pressable>
+        ) : (
+          <View key={c.key} accessibilityLabel={`${c.label}: ${value ?? 'loading'}`} style={base}>{body}</View>
         );
       })}
     </View>

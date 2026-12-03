@@ -47,7 +47,7 @@ const ResourcesScreen = screens.lazyScreen(() => import('../screens/shared/resou
 export type SchoolAdminDrawerParamList = {
   SchoolAdminDashboard: undefined;
   SchoolAdminPeople: { initialTab?: 'all' | 'student' | 'teacher' | 'parent' } | undefined;
-  SchoolAdminStudents: { openAdd?: boolean; openExisting?: boolean; initialStatus?: 'all' | 'invited' | 'active' | 'inactive' | 'archived' } | undefined;
+  SchoolAdminStudents: { openAdd?: boolean; openExisting?: boolean; notice?: string; initialStatus?: 'all' | 'invited' | 'active' | 'inactive' | 'archived' } | undefined;
   SchoolAdminStudentDetails: { id: string; edit?: boolean };
   SchoolAdminArchivedStudents: { initialStatus?: 'archived' } | undefined;
   SchoolAdminAddStudent: undefined;

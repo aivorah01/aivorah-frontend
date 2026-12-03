@@ -289,7 +289,9 @@ export function SAModal({
 
   const titleId = `sa-modal-${title.replace(/\W+/g, '-').toLowerCase()}`;
   return (
-    <Modal visible={visible} transparent animationType={isMobile ? 'slide' : 'fade'} onRequestClose={dismissable ? onClose : () => {}}>
+    // One animation for both layouts: switching animationType while open (a phone
+    // rotating past the breakpoint) left React Native Web's sheet stranded off-screen.
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={dismissable ? onClose : () => {}}>
       <View style={[styles.overlay, isMobile && styles.overlayMobile]} {...SCOPE}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismissable ? onClose : undefined} accessibilityLabel="Close dialog" accessible={false} />
         <View
@@ -345,7 +347,8 @@ function modalStyles(colors: AppColors) {
     body: { flexGrow: 0 },
     bodyContent: { padding: spacing.xxl, gap: spacing.lg },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, paddingHorizontal: spacing.xxl, paddingVertical: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderColor, backgroundColor: colors.cardDark },
-    footerMobile: { flexDirection: 'column-reverse', alignItems: 'stretch', paddingBottom: spacing.xxl },
+    // nowrap: a wrapping column sizes each line to its content, so buttons would not stretch.
+    footerMobile: { flexDirection: 'column-reverse', flexWrap: 'nowrap', alignItems: 'stretch', paddingBottom: spacing.xxl },
   });
 }
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import SchoolAdminStudentsScreen from '../SchoolAdminStudentsScreen';
 import { schoolAdminStudentsService as api } from '../services/schoolAdminStudentsService';
@@ -123,4 +124,13 @@ test('phone width: cards instead of the table, no bulk selection', async () => {
   expect(await screen.findByTestId('students-cards')).toBeTruthy();
   expect(screen.queryByTestId('students-table')).toBeNull();
   expect(screen.queryByLabelText('Select all students on this page')).toBeNull();
+  // Full-width Add Student; flexBasis must not turn into the search box height in the column.
+  expect(StyleSheet.flatten(screen.getByTestId('add-student-trigger').props.style)).toEqual(expect.objectContaining({ alignSelf: 'stretch' }));
+});
+
+test('shows the outcome Student Details hands back, then clears the param', async () => {
+  const n = nav();
+  await render(<SchoolAdminStudentsScreen navigation={n} route={{ name: 'SchoolAdminStudents', params: { notice: 'Riya Sen was removed from your school.' } }} />);
+  expect(await screen.findByText('Riya Sen was removed from your school.')).toBeTruthy();
+  expect(n.setParams).toHaveBeenCalledWith({ notice: undefined });
 });
