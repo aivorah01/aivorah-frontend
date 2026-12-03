@@ -98,6 +98,7 @@ const LINKING_SCREENS = {
   SchoolAdminStudents: 'school-admin/students',
   SchoolAdminArchivedStudents: 'school-admin/students/archived',
   SchoolAdminAddStudent: 'school-admin/add-student',
+  SchoolAdminStudentDetails: 'school-admin/student-details',
   SchoolAdminTeachers: 'school-admin/teachers',
   SchoolAdminAddTeacher: 'school-admin/add-teacher',
   SchoolAdminEditTeacher: 'school-admin/edit-teacher',

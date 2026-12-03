@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, Pressable, ScrollView, Platform, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { spacing, radius, fonts } from '../../../../theme';
+import { radius, fonts } from '../../../../theme';
 import type { AppColors } from '../../../../theme';
 
 interface FilterDropdownProps {
