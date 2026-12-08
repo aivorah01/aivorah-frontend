@@ -314,6 +314,34 @@ describe('ICSE / Cambridge — browsable syllabus, every topic Coming soon', () 
     await user.press(screen.getByTestId('coming-soon-close'));
     await waitFor(() => expect(screen.queryByTestId('coming-soon-dialog')).toBeNull());
   });
+
+  test('ICSE: a topic the service has a lesson for opens it by name; the others still say Coming soon', async () => {
+    global.fetch = jest.fn().mockResolvedValue(jsonRes({ units: [
+      { unitNo: 1, title: 'Basic Biology', comingSoon: false, pending: false, topics: [
+        { id: 'n1', name: 'Tissues', kind: 'qdrant', page: '', comingSoon: false },
+        { id: 'n2', name: 'Cell Organelles', kind: 'coming_soon', page: '', comingSoon: true },
+      ] },
+    ] })) as any;
+    const nav = navProp();
+    const user = userEvent.setup();
+    await render(<SubjectSyllabusScreen navigation={nav} route={routeProp({ subject: 'Biology', curriculum: 'ICSE', grade: 'Grade 9' })} />);
+
+    expect(await screen.findByText(/Basic Biology/)).toBeTruthy();
+    expect(screen.queryByTestId('syllabus-only-note')).toBeNull();
+
+    await user.type(screen.getByPlaceholderText('Search chapters or topics…'), 'Cell');
+    await user.press(await screen.findByText(/Cell Organelles/));
+    expect(await screen.findByTestId('coming-soon-dialog')).toHaveTextContent(/Cell Organelles/);
+    expect(nav.navigate).not.toHaveBeenCalledWith('LessonScreen', expect.anything());
+    await user.press(screen.getByTestId('coming-soon-close'));
+
+    await user.clear(screen.getByPlaceholderText('Search chapters or topics…'));
+    await user.type(screen.getByPlaceholderText('Search chapters or topics…'), 'Tissues');
+    await user.press(await screen.findByText(/Tissues/));
+    expect(nav.navigate).toHaveBeenCalledWith('LessonScreen', expect.objectContaining({
+      curriculum: 'ICSE', grade: 'Grade 9', subject: 'Biology', byNameTopic: 'Tissues', topicId: undefined,
+    }));
+  });
 });
 
 describe('SubjectSyllabusScreen — end-of-chapter textbook exercises', () => {

@@ -102,7 +102,8 @@ export default function SubjectSyllabusScreen({ navigation, route }: any) {
       });
       return;
     }
-    if (syllabusOnly || (topic?.comingSoon ?? chapter.comingSoon)) {
+    // ICSE/Cambridge topics open only when the service has a lesson for them (comingSoon: false).
+    if (topic?.comingSoon ?? chapter.comingSoon ?? syllabusOnly) {
       setComingSoonTopic(topic?.name || chapter.title);
       return;
     }
@@ -133,6 +134,8 @@ export default function SubjectSyllabusScreen({ navigation, route }: any) {
     ? Math.round((chapters.reduce((s, c) => s + c.topics.filter(t => completedSet.has(t.name)).length, 0) / totalTopicsCount) * 100)
     : 0;
   const startedChapters = chapters.filter(c => c.topics.some(t => completedSet.has(t.name))).length;
+  // ICSE/Cambridge: the "no textbook yet" note only while none of this subject's topics has a lesson.
+  const noLessonsYet = syllabusOnly && chapters.every(c => c.topics.every(t => ((t as any).comingSoon ?? c.comingSoon ?? true)));
 
   if (loadingDb || !editsLoaded) {
     return (
@@ -211,7 +214,7 @@ export default function SubjectSyllabusScreen({ navigation, route }: any) {
                   <Text style={[styles.progressSub, { color: colors.textMuted }]}>
                     {grade} {subject} · {chapters.length} {isUnitShaped ? 'units' : 'chapters'} · {totalTopicsCount} {isUnitShaped ? 'chapters' : 'topics'} total
                   </Text>
-                  {syllabusOnly ? (
+                  {noLessonsYet ? (
                     <Text testID="syllabus-only-note" style={[styles.progressSub, { color: colors.textMuted, marginTop: 4 }]}>
                       There&apos;s no official {curriculum} textbook in Aivorah yet — browse the full syllabus here. Lessons for each topic are coming soon.
                     </Text>
