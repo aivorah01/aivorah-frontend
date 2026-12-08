@@ -61,6 +61,23 @@ describe('how the worksheet was read', () => {
     expect(screen.getByTestId('quiz-preview-text-only-note')).toBeTruthy();
   });
 
+  test('the note says exactly why the pictures were not read, and Retry generates again', async () => {
+    const onRegenerate = jest.fn();
+    const user = userEvent.setup();
+    const reason = 'The picture-reading AI could not be reached (Gemini was overloaded, timed out or gave an unusable answer; Groq vision is rate-limited), so this quiz was built from the text of the worksheet only. Press Retry in a few minutes to read the pictures too.';
+    await render(<InteractiveQuizPreviewModal
+      quiz={{ ...PARTIAL_QUIZ, visualUnderstandingAvailable: false, conversionReport: { ...PARTIAL_QUIZ.conversionReport, visionNote: reason } }}
+      setQuiz={jest.fn()} onClose={jest.fn()} onRegenerate={onRegenerate} />);
+    expect(screen.getByTestId('quiz-preview-text-only-note')).toHaveTextContent(reason);
+    await user.press(screen.getByTestId('quiz-preview-retry'));
+    expect(onRegenerate).toHaveBeenCalled();
+  });
+
+  test('no Retry is offered without a way to regenerate', async () => {
+    await render(<InteractiveQuizPreviewModal quiz={{ ...PARTIAL_QUIZ, visualUnderstandingAvailable: false }} setQuiz={jest.fn()} onClose={jest.fn()} />);
+    expect(screen.queryByTestId('quiz-preview-retry')).toBeNull();
+  });
+
   test('a vision conversion shows no such note', async () => {
     await render(<InteractiveQuizPreviewModal quiz={{ ...PARTIAL_QUIZ, visualUnderstandingAvailable: true }} setQuiz={jest.fn()} onClose={jest.fn()} />);
     expect(screen.queryByTestId('quiz-preview-text-only-note')).toBeNull();

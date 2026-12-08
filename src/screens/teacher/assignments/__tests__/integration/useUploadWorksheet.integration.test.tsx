@@ -12,7 +12,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { render, screen, waitFor, userEvent } from '@testing-library/react-native';
-import { useUploadWorksheet } from '../../hooks/useUploadWorksheet';
+import { useUploadWorksheet, QUIZ_JOB_WAIT_MS } from '../../hooks/useUploadWorksheet';
 import { validateInteractiveQuizForPublish } from '../../utils/validation';
 
 jest.mock('../../../../../config/serverUrl', () => 'https://server.test');
@@ -41,6 +41,7 @@ function Harness({ docFiles }: { docFiles: any[] }) {
       <Text testID="sourceDocKey">{h.interactiveQuiz?._sourceDocKey ?? ''}</Text>
       <Text testID="curriculum">{h.interactiveQuiz?.curriculum ?? ''}</Text>
       <Text testID="school">{h.interactiveQuiz?.school ?? ''}</Text>
+      <Text testID="quizError">{h.interactiveQuizError}</Text>
       <TouchableOpacity testID="generate" onPress={() => h.generateInteractiveQuiz()} />
     </View>
   );
@@ -117,6 +118,12 @@ describe('useUploadWorksheet.generateInteractiveQuiz integration', () => {
     await user.press(screen.getByTestId('generate'));
     await waitFor(() => expect(screen.getByTestId('generating').props.children).toBe('false'));
     expect(screen.getByTestId('sourceDocKey').props.children).toBe('');
+    // The reason stays on screen for the Retry card (Alert.alert does nothing on the website).
+    expect(screen.getByTestId('quizError').props.children).toBe('AI extraction failed');
+  });
+
+  test('the wizard waits long enough for a worksheet with pictures (longer than the 12-minute job limit on the server)', () => {
+    expect(QUIZ_JOB_WAIT_MS).toBeGreaterThan(12 * 60 * 1000);
   });
 
   test('generateInteractiveQuiz is a no-op with zero docFiles', async () => {
