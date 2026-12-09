@@ -95,7 +95,15 @@ describe('ChapterCard — practice questions from the textbook (after the topics
     const open = jest.fn();
     await renderWith(chapter, ['Chemical Equations', 'Types of Reactions'], open);
     expect(screen.getByText('Practice questions from the textbook')).toBeTruthy();
-    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('The questions at the end of this chapter');
+    expect(screen.getByTestId('chapter-exercises-note-0')).toHaveTextContent('Question bank · Illustrations · FAQs · Rubric');
+    fireEvent.press(screen.getByTestId('chapter-exercises-0'));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  test('a one-topic chapter (opens its lesson from the heading) shows the practice row under the heading', async () => {
+    const open = jest.fn();
+    const one = { ...chapter, title: 'Living Things', pdfFile: 'icse-3-science-01.pdf', topics: [{ name: 'Living Things' }] };
+    await renderWith(one, ['Living Things'], open, false);
     fireEvent.press(screen.getByTestId('chapter-exercises-0'));
     expect(open).toHaveBeenCalledTimes(1);
   });
