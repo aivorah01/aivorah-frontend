@@ -154,3 +154,45 @@ test('a network failure offers Try again, which reloads', async () => {
   await user.press(screen.getByText('Try again'));
   expect(await screen.findByText('EXERCISES')).toBeTruthy();
 });
+
+test('the four parts: Question bank, Illustrations, FAQs and Assessment rubric', async () => {
+  const full = {
+    ...CHAPTER,
+    curriculum: 'ICSE',
+    illustrations: [{ title: 'Example 1', problem: 'Balance H₂ + O₂ → H₂O.', steps: ['Count the atoms on each side.'], answer: '2H₂ + O₂ → 2H₂O' }],
+    faqs: [{ question: 'Why balance an equation?', answer: 'Mass is conserved.' }, { question: 'What is a reactant?', answer: 'A substance that reacts.' }],
+    rubric: { criteria: [{ criterion: 'Balancing', excellent: 'All atoms equal', good: 'One slip', developing: 'Two slips', beginning: 'Not balanced' }], byType: { short: 'Two correct points.' } },
+  };
+  (global.fetch as jest.Mock).mockImplementation(() => json(full));
+  const user = userEvent.setup();
+  await render(<ChapterExercisesScreen navigation={nav()} route={route} />);
+  await screen.findByText('EXERCISES');
+  expect(screen.getByText(/Practice from your ICSE study material/)).toBeTruthy();
+  expect(screen.getByText('Question bank (4)')).toBeTruthy();
+
+  await user.press(screen.getByTestId('practice-tab-illustrations'));
+  expect(screen.getByText('Balance H₂ + O₂ → H₂O.')).toBeTruthy();
+  expect(screen.getByText('Count the atoms on each side.')).toBeTruthy();
+  expect(screen.queryByText('EXERCISES')).toBeNull();
+
+  await user.press(screen.getByTestId('practice-tab-faqs'));
+  expect(screen.getByText('Mass is conserved.')).toBeTruthy(); // the first FAQ starts open
+  expect(screen.queryByText('A substance that reacts.')).toBeNull();
+  await user.press(screen.getByTestId('practice-faq-1'));
+  expect(screen.getByText('A substance that reacts.')).toBeTruthy();
+
+  await user.press(screen.getByTestId('practice-tab-rubric'));
+  expect(screen.getByText('Balancing')).toBeTruthy();
+  expect(screen.getByText('All atoms equal')).toBeTruthy();
+  expect(screen.getByText(/Two correct points./)).toBeTruthy();
+});
+
+test('a part not built yet says it is being prepared', async () => {
+  const user = userEvent.setup();
+  await render(<ChapterExercisesScreen navigation={nav()} route={route} />);
+  await screen.findByText('EXERCISES');
+  await user.press(screen.getByTestId('practice-tab-faqs'));
+  expect(screen.getByTestId('practice-faqs-empty')).toBeTruthy();
+  await user.press(screen.getByTestId('practice-tab-rubric'));
+  expect(screen.getByTestId('practice-rubric-empty')).toBeTruthy();
+});
