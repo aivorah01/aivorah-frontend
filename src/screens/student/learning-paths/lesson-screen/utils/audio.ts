@@ -92,6 +92,33 @@ export function playClip(url: string, rate: number, onEnd: () => void, onFail: (
   return true;
 }
 
+// Plays a narration line made in the lesson voice, optionally from `startAt` seconds. Returns the playing
+// element (so the caller can follow currentTime for the word highlight), or null when it cannot play here.
+export function playNarrationClip(
+  url: string,
+  rate: number,
+  startAt: number,
+  handlers: { onStart: () => void; onEnd: () => void; onFail: () => void },
+): HTMLAudioElement | null {
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') return null;
+  stopSpeaking();
+  const clip = new Audio(url);
+  currentClip = clip;
+  clip.playbackRate = rate;
+  let started = false;
+  const fail = () => { if (currentClip === clip) { currentClip = null; handlers.onFail(); } };
+  clip.onplaying = () => { if (currentClip === clip && !started) { started = true; handlers.onStart(); } };
+  clip.onended = () => { if (currentClip === clip) { currentClip = null; handlers.onEnd(); } };
+  clip.onerror = fail;
+  if (startAt > 0) {
+    // The start position can only be set once the clip knows its length.
+    clip.onloadedmetadata = () => { try { clip.currentTime = startAt; } catch {} };
+  }
+  const p = clip.play();
+  if (p && typeof p.catch === 'function') p.catch(fail);
+  return clip;
+}
+
 export function stopSpeaking() {
   if (currentClip) {
     try { currentClip.pause(); } catch {}
