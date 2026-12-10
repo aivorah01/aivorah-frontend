@@ -31,12 +31,11 @@ export function spokenText(text: string): string {
   return spokenTokensOf(splitWords(text)).join('').trim();
 }
 
-// Lines read in the lesson voice (ElevenLabs, saved on the server): narration and the maths tutor.
-// A play's other characters keep their own voices, and Urdu stays with the browser's Urdu voice.
-function usesLessonVoice(line: PlayLine | undefined, text: string, lang?: string): boolean {
-  if (Platform.OS !== 'web' || typeof Audio === 'undefined') return false;
-  if (line && (line.audio || line.speaker !== 'Tutor')) return false;
-  return lang !== 'ur' && !/[؀-ۿ]/.test(text);
+// Every Listen line is read in the lesson voice (ElevenLabs, made once and saved on the server):
+// narration, the maths tutor, a play's narrator and characters, and Hindi or Urdu lessons. Only where
+// audio can't play here (the native app) does the browser/device voice read it.
+function usesLessonVoice(): boolean {
+  return Platform.OS === 'web' && typeof Audio !== 'undefined';
 }
 
 export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: string, navigation?: any) {
@@ -136,28 +135,29 @@ export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: 
           follow.onStart,
         );
       };
-      // A recorded, acted line plays as-is; if it cannot play, the browser voice reads it instead.
-      if (line?.audio) {
+      // A recorded line, when the lesson voice can't be had, plays as it was recorded; failing that, the browser voice reads it.
+      const recordedOrBrowser = () => {
+        if (seq !== playSeqRef.current) return;
+        if (!line?.audio) { browserVoice(); return; }
         const follow = followWords(sentence, seq, startWord);
         guardFor(follow.estMs * 3 + 8000);
         if (playClip(line.audio, playbackRateRef.current, next, browserVoice)) follow.onStart();
         else browserVoice();
-        return;
-      }
+      };
       const full = spokenText(sentence);
       if (!full) { next(); return; }
-      if (!usesLessonVoice(line, full, langRef.current)) { browserVoice(); return; }
+      if (!usesLessonVoice()) { recordedOrBrowser(); return; }
       // The lesson voice: the whole line is fetched (made once, then saved) and, after a pause, played from the paused word.
       setWordIdx(startWord > 0 ? startWord : -1);
       lessonSpeech(full).then((speech) => {
         if (seq !== playSeqRef.current) return;
-        if (!speech || !playLessonLine(speech, sentence, seq, startWord, next, browserVoice, guardFor)) browserVoice();
+        if (!speech || !playLessonLine(speech, sentence, seq, startWord, next, recordedOrBrowser, guardFor)) recordedOrBrowser();
       });
       // Have the next line ready before this one ends.
       const after = sents[i + 1];
-      if (after && !after.line?.audio) {
+      if (after) {
         const nextText = spokenText(after.sentence.trim());
-        if (nextText && usesLessonVoice(after.line, nextText, langRef.current)) lessonSpeech(nextText);
+        if (nextText) lessonSpeech(nextText);
       }
     };
     speakIdx(clamped);

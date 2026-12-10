@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import LEARNING_PATHS_SERVER_URL from '../../../../../config/learningPathsServerUrl';
+import { playNarrationClip, speakWithBoundary } from '../utils/audio';
 
 // Lesson "Listen" lines spoken in the lesson voice (ElevenLabs on aivorah-learning-paths-service).
 // Each line is made once and saved on the server; afterwards every student gets the saved file.
@@ -44,6 +46,15 @@ export function lessonSpeech(text: string): Promise<LessonSpeech | null> {
   });
   lines.set(text, job);
   return job;
+}
+
+// A word or short phrase (a new word tapped in Listen) in the lesson voice; the browser voice when that can't play.
+export function sayInLessonVoice(text: string): void {
+  const browser = () => speakWithBoundary(text, () => {}, () => {});
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') { browser(); return; }
+  lessonSpeech(text).then((speech) => {
+    if (!speech || !playNarrationClip(speech.audioUrl, 1, 0, { onStart: () => {}, onEnd: () => {}, onFail: browser })) browser();
+  });
 }
 
 export function __resetLessonSpeech() {

@@ -1,4 +1,6 @@
-import { lessonSpeech, __resetLessonSpeech } from '../lessonNarrationApi';
+import { Platform } from 'react-native';
+import * as audio from '../../utils/audio';
+import { lessonSpeech, sayInLessonVoice, __resetLessonSpeech } from '../lessonNarrationApi';
 
 jest.mock('../../../../../../config/firebase', () => ({
   auth: { authStateReady: async () => {}, currentUser: { getIdToken: async () => 'tok' } },
@@ -37,4 +39,30 @@ test('a network error gives null and the line is tried again next time', async (
   (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(ok({ audioUrl: 'u', wordTimings: null }));
   await expect(lessonSpeech('Hi.')).resolves.toBeNull();
   await expect(lessonSpeech('Hi.')).resolves.toEqual({ audioUrl: 'u', wordTimings: null });
+});
+
+describe('sayInLessonVoice', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    (global as any).Audio = function Audio() {};
+  });
+  afterEach(() => { jest.restoreAllMocks(); delete (global as any).Audio; });
+
+  test('plays a tapped word in the lesson voice', async () => {
+    const play = jest.spyOn(audio, 'playNarrationClip').mockReturnValue({} as any);
+    const speak = jest.spyOn(audio, 'speakWithBoundary').mockImplementation(() => {});
+    (global.fetch as jest.Mock).mockResolvedValue(ok({ audioUrl: 'https://cdn/w.mp3', wordTimings: null }));
+    sayInLessonVoice('photosynthesis');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(play).toHaveBeenCalledWith('https://cdn/w.mp3', 1, 0, expect.any(Object));
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  test('falls back to the browser voice', async () => {
+    const speak = jest.spyOn(audio, 'speakWithBoundary').mockImplementation(() => {});
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 503, json: async () => ({}) });
+    sayInLessonVoice('leaf');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(speak.mock.calls[0][0]).toBe('leaf');
+  });
 });

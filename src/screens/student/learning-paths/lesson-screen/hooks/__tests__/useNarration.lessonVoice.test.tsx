@@ -3,11 +3,11 @@ import React from 'react';
 import { Platform, Text, TouchableOpacity } from 'react-native';
 import { render, screen, userEvent, act, fireEvent } from '@testing-library/react-native';
 import { useNarration } from '../useNarration';
-import { speakWithBoundary, playNarrationClip } from '../../utils/audio';
+import { speakWithBoundary, playNarrationClip, playClip } from '../../utils/audio';
 import { lessonSpeech } from '../../services/lessonNarrationApi';
 import type { ListenStep } from '../../types';
 
-jest.mock('../../utils/audio', () => ({ ...jest.requireActual('../../utils/audio'), speakWithBoundary: jest.fn(), playNarrationClip: jest.fn() }));
+jest.mock('../../utils/audio', () => ({ ...jest.requireActual('../../utils/audio'), speakWithBoundary: jest.fn(), playNarrationClip: jest.fn(), playClip: jest.fn(() => true) }));
 jest.mock('../../services/lessonNarrationApi', () => ({ lessonSpeech: jest.fn() }));
 const speak = speakWithBoundary as jest.Mock;
 const playLine = playNarrationClip as jest.Mock;
@@ -41,6 +41,7 @@ beforeEach(() => {
   (global as any).Audio = function Audio() {};
   speak.mockReset();
   fetchLine.mockReset();
+  (playClip as jest.Mock).mockClear();
   clip = { currentTime: 0 };
   playLine.mockReset().mockImplementation(() => clip);
   fetchLine.mockImplementation(async (text: string) => ({ audioUrl: `https://cdn/${text}.mp3`, wordTimings: text.startsWith('First') ? timings : null }));
@@ -115,22 +116,43 @@ test('falls back to the browser voice when the lesson voice is unavailable or th
   expect(speak.mock.calls[1][0]).toBe('Second one.');
 });
 
-test('a play character keeps their own voice', async () => {
+test('a play’s narrator and characters speak in the lesson voice', async () => {
   const user = userEvent.setup();
-  await render(<Harness steps={[{ text: '', lines: [{ speaker: 'Fox', text: 'Hello crow.' }] } as any]} />);
+  await render(<Harness steps={[{ text: '', lines: [{ speaker: 'Narrator', text: 'One morning.' }, { speaker: 'Fox', text: 'Hello crow.' }] } as any]} />);
   await user.press(screen.getByTestId('play'));
   await flush();
-  expect(fetchLine).not.toHaveBeenCalled();
-  expect(speak.mock.calls[0][0]).toBe('Hello crow.');
+  expect(fetchLine).toHaveBeenCalledWith('One morning.');
+  expect(fetchLine).toHaveBeenCalledWith('Hello crow.');
+  expect(speak).not.toHaveBeenCalled();
 });
 
-test('an Urdu lesson keeps the browser’s Urdu voice', async () => {
+test('an Urdu lesson speaks in the lesson voice too', async () => {
   const user = userEvent.setup();
   await render(<Harness steps={[{ text: 'یہ ایک کتاب ہے۔' } as any]} lang="ur" />);
   await user.press(screen.getByTestId('play'));
   await flush();
-  expect(fetchLine).not.toHaveBeenCalled();
-  expect(speak).toHaveBeenCalled();
+  expect(fetchLine).toHaveBeenCalledWith('یہ ایک کتاب ہے۔');
+  expect(speak).not.toHaveBeenCalled();
+});
+
+test('a recorded line is read in the lesson voice; the recording plays only when that is unavailable', async () => {
+  const user = userEvent.setup();
+  const steps = [{ text: '', lines: [{ speaker: 'Fox', text: 'Hello crow.', audio: 'https://cdn/fox.mp3' }] } as any];
+  await render(<Harness steps={steps} />);
+  await user.press(screen.getByTestId('play'));
+  await flush();
+  expect(fetchLine).toHaveBeenCalledWith('Hello crow.');
+  expect(playClip).not.toHaveBeenCalled();
+});
+
+test('when the lesson voice is unavailable a recorded line plays its recording', async () => {
+  fetchLine.mockResolvedValue(null);
+  const user = userEvent.setup();
+  await render(<Harness steps={[{ text: '', lines: [{ speaker: 'Fox', text: 'Hello crow.', audio: 'https://cdn/fox.mp3' }] } as any]} />);
+  await user.press(screen.getByTestId('play'));
+  await flush();
+  expect(playClip).toHaveBeenCalledWith('https://cdn/fox.mp3', 1, expect.any(Function), expect.any(Function));
+  expect(speak).not.toHaveBeenCalled();
 });
 
 test('the maths tutor speaks in the lesson voice', async () => {

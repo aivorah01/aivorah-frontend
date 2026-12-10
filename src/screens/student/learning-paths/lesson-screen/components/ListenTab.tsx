@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Image, useWindowDimensions } 
 import { Feather } from '@expo/vector-icons';
 import SERVER_URL from '../../../../../config/serverUrl';
 import type { AppColors } from '../../../../../theme';
-import { speakWithBoundary } from '../utils/audio';
+import { sayInLessonVoice } from '../services/lessonNarrationApi';
 import { parseSubtraction } from '../utils/math';
 import ColumnSubtraction from './ColumnSubtraction';
 import { makeStyles } from '../styles';
@@ -274,7 +274,7 @@ export default function ListenTab({
             <Text style={[styles.newWordText, { color: colors.textMain }]}>{word.word}</Text>
             <TouchableOpacity
               style={[styles.wordSpeakBtn, { backgroundColor: colors.accentGreen + '18' }]}
-              onPress={() => speakWithBoundary(word.word, () => {}, () => {})}
+              onPress={() => sayInLessonVoice(word.word)}
               activeOpacity={0.7}
             >
               <Feather name="volume-2" size={13} color={colors.accentGreen} />
