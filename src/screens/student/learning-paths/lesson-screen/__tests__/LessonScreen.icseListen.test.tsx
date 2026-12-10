@@ -1,0 +1,145 @@
+// ICSE Listen looks and works like CBSE Listen: real LessonScreen + real ListenTab, fed the learning-paths service's
+// response for an ICSE topic (Grade 1 Hindi "स्वर (Vowels)", saved from the live service and given the Listen script the
+// service now builds for ICSE lessons). Left: every part with its Narrator transcript. Right: See It + Book Follow-Along,
+// the book being the ICSE study-book chapter at this topic's section.
+import React from 'react';
+import { Platform } from 'react-native';
+import { render, screen, waitFor, userEvent } from '@testing-library/react-native';
+import LessonScreen from '../LessonScreen';
+import icseHindi from './fixtures/icse-hindi-topic.json';
+
+jest.setTimeout(30000);
+
+jest.mock('../../subject-syllabus/hooks/useStudentSubjectEdits', () => ({
+  useStudentSubjectEdits: () => ({ edits: null, loaded: true }),
+}));
+jest.mock('../../../../../context/AuthContext', () => ({ useAuth: () => ({ user: { email: 's@a.com' } }) }));
+jest.mock('../../../../../context/ThemeContext', () => ({
+  useTheme: () => ({ colors: {
+    bgDark: '#F5F3EE', cardDark: '#FFFFFF', borderColor: '#DDD', textMain: '#0B0B0B', textMuted: '#666', textDim: '#999',
+    primary: '#5E7566', accentGreen: '#5E7566', accentYellow: '#9A7B2E', accentRed: '#C00', accentPurple: '#BAA467',
+  }, isDark: false }),
+}));
+jest.mock('../../../../../context/StudentDataContext', () => ({
+  useStudentData: () => ({ startTopicActivity: jest.fn(), recordStudySeconds: jest.fn() }),
+}));
+jest.mock('../../../../../components/common/Header', () => {
+  const { View, Text } = require('react-native');
+  return { __esModule: true, default: (props: any) => <View><Text>{props.title}</Text></View> };
+});
+jest.mock('../../../../../components/common/ScreenLayout', () => {
+  const { View } = require('react-native');
+  return { __esModule: true, default: ({ children }: any) => <View>{children}</View> };
+});
+jest.mock('../../../../../components/common/ImageZoomModal', () => {
+  const { View } = require('react-native');
+  return { __esModule: true, default: () => <View /> };
+});
+jest.mock('../components/AskTab', () => {
+  const { Text } = require('react-native');
+  return { __esModule: true, default: () => <Text>ask-tab</Text> };
+});
+jest.mock('../components/FullBookOverlay', () => {
+  const { View } = require('react-native');
+  return { __esModule: true, default: () => <View /> };
+});
+
+const payload = (icseHindi as any).resources.find((r: any) => r.resourceType === 'AI_EXPLANATION').payload;
+const nav = () => ({ navigate: jest.fn(), openDrawer: jest.fn(), goBack: jest.fn() });
+// The params SubjectSyllabusScreen sends for an ICSE topic (syllabusLessonParams for a Qdrant topic).
+const route = { params: {
+  subject: 'Hindi', curriculum: 'ICSE', grade: 'Grade 1', chapterTitle: 'स्वर (Vowels)', chapterIndex: 0, topicIndex: 0,
+  topicName: 'स्वर (Vowels)', byNameTopic: 'स्वर (Vowels)',
+} };
+const serve = (body: any) => {
+  global.fetch = jest.fn(async (url: any) => ({
+    ok: true,
+    json: async () => (String(url).includes('topic-by-name') ? body : { units: [], resources: [] }),
+  })) as any;
+};
+// RNTL v14 has no UNSAFE_root: walk the rendered JSON tree for the book frame.
+function framesIn(node: any): any[] {
+  if (!node) return [];
+  if (Array.isArray(node)) return node.flatMap(framesIn);
+  const here = node.type === 'iframe' ? [node] : [];
+  return [...here, ...(Array.isArray(node.children) ? node.children.flatMap(framesIn) : [])];
+}
+const openListen = async (user: any) => {
+  await waitFor(() => expect(screen.getByText(/WHAT YOU.LL LEARN/)).toBeTruthy());
+  await user.press((await screen.findAllByText('Listen'))[0]);
+};
+
+describe('ICSE Listen tab, like CBSE', () => {
+  const realOS = Platform.OS;
+  afterEach(() => { (Platform as any).OS = realOS; });
+
+  test('every part is listed with the Narrator and its full transcript', async () => {
+    serve(icseHindi);
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+
+    const script = payload.listenScript;
+    expect(script.length).toBeGreaterThan(3);
+    // Each part is a scene row (the CBSE play layout), each tagged Narrator.
+    await waitFor(() => expect(screen.getByTestId('scene-0')).toBeTruthy());
+    script.forEach((s: any, i: number) => expect(screen.getByTestId(`scene-${i}`)).toHaveTextContent(new RegExp(s.heading)));
+    expect(screen.getAllByText('Narrator').length).toBeGreaterThanOrEqual(script.length);
+    // The whole transcript is on screen, not just the current part's.
+    for (const s of script) for (const line of s.lines) expect(screen.getByText(line.text)).toBeTruthy();
+  });
+
+  test('the right side has See It (the lesson\'s own table) and Book Follow-Along', async () => {
+    serve(icseHindi);
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+
+    expect(await screen.findByTestId('listen-visual-board')).toBeTruthy();
+    expect(screen.getByTestId('board-tab-visual')).toHaveTextContent(/See It/);
+    expect(screen.getByTestId('board-tab-book')).toHaveTextContent(/Book Follow-Along/);
+    // The opening part borrows the first picture, so See It is never blank.
+    expect(screen.getByTestId('scene-visual-table')).toBeTruthy();
+    expect(screen.getByText('हिंदी स्वर')).toBeTruthy();
+  });
+
+  test('Book Follow-Along opens the ICSE study-book chapter at this topic\'s section', async () => {
+    serve(icseHindi);
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+    // The book frame is drawn on the web only.
+    (Platform as any).OS = 'web';
+    await user.press(await screen.findByTestId('board-tab-book'));
+
+    const frames = framesIn(screen.toJSON());
+    expect(frames).toHaveLength(1);
+    expect(frames[0].props.src).toBe(`${payload.bookUrl}#page=${payload.pdfPage}&view=FitH&navpanes=0&pagemode=none`);
+    expect(payload.bookUrl).toMatch(/\/icse\/book\?grade=Grade\+1&subject=Hindi&chapter=1$/);
+  });
+
+  test('ICSE Maths (no AI Tutor): the parts are read with the Narrator and the board is on the right', async () => {
+    serve(icseHindi);
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={{ params: { ...route.params, subject: 'Mathematics' } }} />);
+    await waitFor(() => expect(screen.getByText(/WHAT YOU.LL LEARN/)).toBeTruthy());
+    await user.press((await screen.findAllByText('AI Tutor'))[0]);
+
+    expect(await screen.findByTestId('listen-visual-board')).toBeTruthy();
+    expect(screen.getByTestId('board-tab-book')).toBeTruthy();
+    expect(screen.getByText(payload.listenScript[0].heading)).toBeTruthy();
+    expect(screen.getByText(payload.listenScript[0].lines[0].text)).toBeTruthy();
+  });
+
+  test('without the service\'s Listen script (the old response) there was no board — the bug this guards', async () => {
+    const { listenScript, ...old } = payload;
+    void listenScript;
+    serve({ ...icseHindi, resources: (icseHindi as any).resources.map((r: any) => (r.resourceType === 'AI_EXPLANATION' ? { ...r, payload: old } : r)) });
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+
+    await waitFor(() => expect(screen.getByTestId('listen-controls')).toBeTruthy());
+    expect(screen.queryByTestId('listen-visual-board')).toBeNull();
+  });
+});
