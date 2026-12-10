@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { speakWithBoundary, playClip, stopSpeaking, sentencesWithOffsets } from '../utils/audio';
+import { Platform } from 'react-native';
+import { speakWithBoundary, playClip, playNarrationClip, stopSpeaking, sentencesWithOffsets } from '../utils/audio';
+import { lessonSpeech, type LessonSpeech } from '../services/lessonNarrationApi';
 import { profileFor } from '../utils/playVoices';
 import { splitWords, buildBoundaries, wordWeight } from '../../../../../utils/wordTiming';
 import { spokenWord } from '../../../../../utils/aiReply';
@@ -19,6 +21,22 @@ function sentencesFor(step: ListenStep | undefined): NarrationLine[] {
   if (!step) return [];
   if (step.lines?.length) return step.lines.map((line) => ({ sentence: line.text, start: 0, end: line.text.length, line }));
   return sentencesWithOffsets(step.text);
+}
+
+// What is actually said for a line: dashes, markdown symbols and emoji stay on screen but are not spoken.
+function spokenTokensOf(tokens: string[]): string[] {
+  return tokens.map((t) => { const w = spokenWord(t.trim()); return w ? w + (t.match(/\s*$/)?.[0] || ' ') : ''; });
+}
+export function spokenText(text: string): string {
+  return spokenTokensOf(splitWords(text)).join('').trim();
+}
+
+// Lines read in the lesson voice (ElevenLabs, saved on the server): narration and the maths tutor.
+// A play's other characters keep their own voices, and Urdu stays with the browser's Urdu voice.
+function usesLessonVoice(line: PlayLine | undefined, text: string, lang?: string): boolean {
+  if (Platform.OS !== 'web' || typeof Audio === 'undefined') return false;
+  if (line && (line.audio || line.speaker !== 'Tutor')) return false;
+  return lang !== 'ur' && !/[؀-ۿ]/.test(text);
 }
 
 export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: string, navigation?: any) {
@@ -87,8 +105,8 @@ export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: 
       }
       setSentenceIdx(i);
       const line = sents[i].line;
-      const follow = followWords(sents[i].sentence.trim(), seq, i === clamped ? fromWord : 0);
-      const text = follow.spoken;
+      const sentence = sents[i].sentence.trim();
+      const startWord = i === clamped ? fromWord : 0;
       let advanced = false;
       const next = () => {
         if (seq !== playSeqRef.current || advanced) return;
@@ -99,21 +117,48 @@ export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: 
         if (gap) setTimeout(() => { if (seq === playSeqRef.current) speakIdx(i + 1); }, gap);
         else speakIdx(i + 1);
       };
-      if (!text && !line?.audio) { next(); return; }
-      const browserVoice = () => speakWithBoundary(
-        text,
-        follow.onWord,
-        next,
-        playbackRateRef.current,
-        { ...(line ? profileFor(line.speaker, line.stage ? undefined : line.direction) : {}), ...(langRef.current && langRef.current !== 'en' ? { lang: langRef.current } : {}) },
-        follow.onStart,
-      );
-      // Safety net: if the voice never reports the end of this line, move on anyway.
-      const guard = setTimeout(() => { if (!advanced && seq === playSeqRef.current) { stopSpeaking(); next(); } }, follow.estMs * 3 + 8000);
-      lineGuardRef.current = guard;
+      const guardFor = (ms: number) => {
+        // Safety net: if the voice never reports the end of this line, move on anyway.
+        if (lineGuardRef.current) clearTimeout(lineGuardRef.current);
+        lineGuardRef.current = setTimeout(() => { if (!advanced && seq === playSeqRef.current) { stopSpeaking(); next(); } }, ms);
+      };
+      const browserVoice = () => {
+        if (seq !== playSeqRef.current) return;
+        const follow = followWords(sentence, seq, startWord);
+        if (!follow.spoken) { next(); return; }
+        guardFor(follow.estMs * 3 + 8000);
+        speakWithBoundary(
+          follow.spoken,
+          follow.onWord,
+          next,
+          playbackRateRef.current,
+          { ...(line ? profileFor(line.speaker, line.stage ? undefined : line.direction) : {}), ...(langRef.current && langRef.current !== 'en' ? { lang: langRef.current } : {}) },
+          follow.onStart,
+        );
+      };
       // A recorded, acted line plays as-is; if it cannot play, the browser voice reads it instead.
-      if (line?.audio && playClip(line.audio, playbackRateRef.current, next, () => { if (seq === playSeqRef.current) browserVoice(); })) follow.onStart();
-      else browserVoice();
+      if (line?.audio) {
+        const follow = followWords(sentence, seq, startWord);
+        guardFor(follow.estMs * 3 + 8000);
+        if (playClip(line.audio, playbackRateRef.current, next, browserVoice)) follow.onStart();
+        else browserVoice();
+        return;
+      }
+      const full = spokenText(sentence);
+      if (!full) { next(); return; }
+      if (!usesLessonVoice(line, full, langRef.current)) { browserVoice(); return; }
+      // The lesson voice: the whole line is fetched (made once, then saved) and, after a pause, played from the paused word.
+      setWordIdx(startWord > 0 ? startWord : -1);
+      lessonSpeech(full).then((speech) => {
+        if (seq !== playSeqRef.current) return;
+        if (!speech || !playLessonLine(speech, sentence, seq, startWord, next, browserVoice, guardFor)) browserVoice();
+      });
+      // Have the next line ready before this one ends.
+      const after = sents[i + 1];
+      if (after && !after.line?.audio) {
+        const nextText = spokenText(after.sentence.trim());
+        if (nextText && usesLessonVoice(after.line, nextText, langRef.current)) lessonSpeech(nextText);
+      }
     };
     speakIdx(clamped);
   }
@@ -131,8 +176,7 @@ export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: 
     const all = splitWords(text);
     const from = Math.min(Math.max(0, fromWord), all.length - 1);
     const tokens = all.slice(from);
-    // Dashes, markdown symbols and emoji stay on screen but are not spoken.
-    const spokenTokens = tokens.map((t) => { const w = spokenWord(t.trim()); return w ? w + (t.match(/\s*$/)?.[0] || ' ') : ''; });
+    const spokenTokens = spokenTokensOf(tokens);
     const starts: number[] = [];
     let at = 0;
     for (const t of spokenTokens) { starts.push(at); at += t.length; }
@@ -153,15 +197,59 @@ export function useNarration(listenSteps: ListenStep[], isPoem: boolean, lang?: 
         setWordIdx(from + (found === -1 ? tokens.length - 1 : found));
       }, 100);
     };
+    // Index (from the start of the line) of the word that the spoken text's character `charIndex` belongs to.
+    const tokenAt = (charIndex: number) => {
+      let idx = 0;
+      while (idx + 1 < starts.length && starts[idx + 1] <= charIndex) idx += 1;
+      return from + idx;
+    };
     const onWord = (charIndex: number) => {
       if (seq !== playSeqRef.current) return;
       started = true;
       fromVoice = true;
-      let idx = 0;
-      while (idx + 1 < starts.length && starts[idx + 1] <= charIndex) idx += 1;
-      setWordIdx(from + idx);
+      setWordIdx(tokenAt(charIndex));
     };
-    return { spoken: spokenTokens.join('').trim(), estMs, onStart, onWord };
+    return { spoken: spokenTokens.join('').trim(), estMs, onStart, onWord, tokenAt };
+  }
+
+  // Plays a line in the lesson voice; false when it cannot play here. The highlight follows the clip's own
+  // word timings; without them it is estimated. After a pause the clip starts at the paused word.
+  function playLessonLine(
+    speech: LessonSpeech, sentence: string, seq: number, startWord: number,
+    next: () => void, fallback: () => void, guardFor: (ms: number) => void,
+  ): boolean {
+    const timings = speech.wordTimings?.length ? speech.wordTimings : null;
+    const follow = followWords(sentence, seq, 0);
+    const charStarts: number[] = [];
+    let at = 0;
+    for (const t of timings || []) {
+      const found = follow.spoken.indexOf(t.word, at);
+      charStarts.push(found < 0 ? at : found);
+      if (found >= 0) at = found + t.word.length;
+    }
+    let startAt = 0;
+    if (timings && startWord > 0) {
+      const k = charStarts.findIndex((c) => follow.tokenAt(c) >= startWord);
+      if (k > 0) { startAt = Math.max(0, timings[k].startTime - 0.05); setWordIdx(follow.tokenAt(charStarts[k])); }
+    }
+    guardFor(follow.estMs * 3 + 15000);
+    let failed = false;
+    const clip = playNarrationClip(speech.audioUrl, playbackRateRef.current, startAt, {
+      onStart: () => {
+        if (seq !== playSeqRef.current) return;
+        if (!timings) { follow.onStart(); return; }
+        wordTimerRef.current = setInterval(() => {
+          if (seq !== playSeqRef.current || !clip) return;
+          const now = clip.currentTime;
+          let k = -1;
+          while (k + 1 < timings.length && timings[k + 1].startTime <= now) k += 1;
+          if (k >= 0) follow.onWord(charStarts[k]);
+        }, 80);
+      },
+      onEnd: next,
+      onFail: () => { if (!failed && seq === playSeqRef.current) { failed = true; fallback(); } },
+    });
+    return !!clip;
   }
 
   function stopNarration() {
