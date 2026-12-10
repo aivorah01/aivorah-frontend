@@ -118,6 +118,39 @@ describe('ICSE Listen tab, like CBSE', () => {
     expect(payload.bookUrl).toMatch(/\/icse\/book\?grade=Grade\+1&subject=Hindi&chapter=1$/);
   });
 
+  test('an ISC open textbook (CC BY) opens from page 1 with its credit and licence under the book', async () => {
+    const open = {
+      ...payload,
+      bookUrl: 'https://proj.supabase.co/storage/v1/object/public/isc-books/grade11/physics/chapter-10.pdf',
+      bookTitle: 'OpenStax College Physics, ch. 11, 12 · CC BY 4.0 · free at openstax.org',
+      bookCredit: 'Chapters 11, 12 of College Physics by Paul Peter Urone, Roger Hinrichs, OpenStax, licensed under CC BY 4.0. Excerpted and compressed by Aivorah. Free at openstax.org.',
+      bookCreditUrl: 'https://openstax.org/details/books/college-physics',
+      bookLicenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      pdfPage: 1,
+    };
+    serve({ ...icseHindi, resources: (icseHindi as any).resources.map((r: any) => (r.resourceType === 'AI_EXPLANATION' ? { ...r, payload: open } : r)) });
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+    (Platform as any).OS = 'web';
+    await user.press(await screen.findByTestId('board-tab-book'));
+
+    expect(framesIn(screen.toJSON())[0].props.src).toBe(`${open.bookUrl}#page=1&view=FitH&navpanes=0&pagemode=none`);
+    const credit = screen.getByTestId('book-credit');
+    expect(credit).toHaveTextContent(/College Physics by Paul Peter Urone, Roger Hinrichs, OpenStax, licensed under CC BY 4\.0/);
+    expect(credit).toHaveTextContent(/Source/);
+    expect(credit).toHaveTextContent(/Licence/);
+  });
+
+  test('the ICSE study book (not an open book) shows no credit line', async () => {
+    serve(icseHindi);
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+    await openListen(user);
+    await user.press(await screen.findByTestId('board-tab-book'));
+    expect(screen.queryByTestId('book-credit')).toBeNull();
+  });
+
   test('ICSE Maths (no AI Tutor): the parts are read with the Narrator and the board is on the right', async () => {
     serve(icseHindi);
     const user = userEvent.setup();

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import type { ChainCard } from '../utils/listenFromBlocks';
 import { bookSrc } from '../utils/book';
+import BookCredit from './BookCredit';
 import type { SceneVisual as Visual } from '../types';
 import SceneVisual from './SceneVisual';
 
@@ -173,6 +174,7 @@ export default function ListenVisualBoard({ cards, activeCard, bookQuote, bookPa
           ) : (
             <Text style={{ fontSize: 13, color: colors.textMuted }}>Open the Learn tab to read this page of the textbook.</Text>
           )}
+          <BookCredit topic={topic} colors={colors} />
         </View>
       )}
     </View>

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { bookSrc, bookLabel } from '../utils/book';
 import { makeStyles } from '../styles';
+import BookCredit from './BookCredit';
 
 export default function FullBookOverlay({
   visible,
@@ -35,6 +36,11 @@ export default function FullBookOverlay({
         </Text>
         <View style={{ width: 130 }} />
       </View>
+      {topic.bookCredit ? (
+        <View style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+          <BookCredit topic={topic} colors={colors} />
+        </View>
+      ) : null}
       {React.createElement('iframe', {
         src: `${bookSrc(topic, grade, subject)}#page=${topic.pdfPage ?? 1}&view=FitH`,
         style: { flex: 1, border: 'none', width: '100%', height: '100%' },

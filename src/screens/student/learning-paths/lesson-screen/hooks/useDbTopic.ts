@@ -96,6 +96,10 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
           pdfPage: p.pdfFile || p.bookUrl ? (p.pdfPage || 1) : undefined,
           bookUrl: p.bookUrl || undefined,
           bookTitle: p.bookTitle || undefined,
+          // Credit for an openly licensed book (CC BY), shown with every view of it.
+          bookCredit: p.bookCredit || undefined,
+          bookCreditUrl: p.bookCreditUrl || undefined,
+          bookLicenceUrl: p.bookLicenceUrl || undefined,
           // Exact storage path from the syllabus map, so the reader opens the
           // right book without the client re-deriving a folder name.
           bookPath: p.bookPath || undefined,
