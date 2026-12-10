@@ -109,6 +109,12 @@ export function useDbTopic(topicId: string | undefined, topicNameParam: string |
             body: hasRich ? p.body : [],
             figureUrl: realImg || undefined,
             figureCaption: realImg || '',
+            // Book pictures for a lesson with no blocks to carry them (ICSE: OpenStax figures with their CC BY credit),
+            // drawn by the Learn tab's picture gallery. Only real https pictures.
+            figures: Array.isArray(p.figures)
+              ? p.figures.filter((f: any) => f && typeof f.url === 'string' && /^https:\/\//.test(f.url))
+                .map((f: any) => ({ url: f.url, caption: typeof f.caption === 'string' ? f.caption : '' }))
+              : undefined,
             activity: p.activity || '',
             vocab: Array.isArray(p.vocab) ? p.vocab : [],
             listenParts: Array.isArray(p.listenParts) ? p.listenParts : undefined,
