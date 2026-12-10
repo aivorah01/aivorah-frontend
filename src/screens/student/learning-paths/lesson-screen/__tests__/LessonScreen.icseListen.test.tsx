@@ -168,6 +168,38 @@ describe('ICSE Listen tab, like CBSE', () => {
     size.mockRestore();
   });
 
+  // ICSE Class 6-10: a short lesson with only its introduction (no blocks) gets the book's pictures as `figures`,
+  // drawn by the Learn gallery, and on the Listen board.
+  test('an ICSE lesson with no blocks shows the book figures in the Learn gallery and on See It', async () => {
+    const size = jest.spyOn(Image, 'getSize').mockImplementation(((_u: string, ok?: (w: number, h: number) => void) => { ok?.(900, 500); }) as any);
+    const url = 'https://proj.supabase.co/storage/v1/object/public/isc-books/figures/biology/ch-32/32-20.jpg';
+    const caption = 'Figure 32.20: The structures of dicot and monocot seeds are shown. (OpenStax Biology, CC BY 4.0)';
+    const short = {
+      intro: 'Monocots have one cotyledon; dicots have two.',
+      body: [],
+      bookUrl: payload.bookUrl,
+      bookTitle: payload.bookTitle,
+      pdfPage: 2,
+      figures: [{ url, caption }, { url: 'http://insecure.example/x.jpg', caption: 'never shown' }],
+      listenScript: [{
+        card: null, heading: 'Introduction', text: 'Monocots have one cotyledon; dicots have two.',
+        lines: [{ speaker: 'Narrator', text: 'Monocots have one cotyledon; dicots have two.', page: 2 }],
+        visual: { kind: 'image', url, caption },
+      }],
+    };
+    serve({ ...icseHindi, resources: (icseHindi as any).resources.map((r: any) => (r.resourceType === 'AI_EXPLANATION' ? { ...r, payload: short } : r)) });
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+
+    expect(await screen.findByText(caption)).toBeTruthy();
+    expect(screen.queryByText('never shown')).toBeNull();
+
+    await user.press((await screen.findAllByText('Listen'))[0]);
+    expect(await screen.findByTestId('board-tab-visual')).toHaveTextContent(/See It/);
+    expect(screen.getAllByText(caption).length).toBeGreaterThan(0);
+    size.mockRestore();
+  });
+
   test('the ICSE study book (not an open book) shows no credit line', async () => {
     serve(icseHindi);
     const user = userEvent.setup();
