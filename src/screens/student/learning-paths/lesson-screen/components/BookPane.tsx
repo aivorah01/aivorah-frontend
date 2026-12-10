@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import type { AppColors } from '../../../../../theme';
 import { bookSrc, bookLabel } from '../utils/book';
 import { makeStyles } from '../styles';
+import BookCredit from './BookCredit';
 
 export default function BookPane({
   topic,
@@ -36,6 +37,7 @@ export default function BookPane({
           <Feather name="maximize-2" size={10} color={colors.primary} />
           <Text style={[styles.fullBookBtnText, { color: colors.primary }]}>Read full book</Text>
         </TouchableOpacity>
+        <BookCredit topic={topic} colors={colors} />
       </View>
       {React.createElement('iframe', {
         src: `${bookSrc(topic, grade, subject)}#page=${topic.pdfPage}&view=FitH`,
