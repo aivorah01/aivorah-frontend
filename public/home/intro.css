@@ -1,0 +1,98 @@
+.site-intro {
+  display: none;
+  --intro-frame: url('/home/ai-tutor-final.jpg');
+}
+
+html.intro-active { overflow: hidden; }
+html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: hidden; }
+.intro-active .site-intro {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  background: #101827 url('/home/ai-tutor-poster.jpg') center / cover no-repeat;
+}
+
+.intro-video,
+.intro-final,
+.intro-curtains {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.intro-video,
+.intro-final { object-fit: cover; object-position: center; }
+.intro-video:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.intro-final { pointer-events: none; }
+.intro-final[hidden] { display: none; }
+.site-intro[data-awaiting-audio] { cursor: pointer; }
+
+.intro-curtains { display: none; pointer-events: none; }
+.intro-revealing .site-intro { background: transparent; pointer-events: none; }
+.intro-revealing .intro-video,
+.intro-revealing .intro-final { display: none; }
+.intro-revealing .intro-curtains { display: block; }
+
+.intro-curtain {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  overflow: hidden;
+  animation: intro-open-curtain 1900ms cubic-bezier(.65,0,.24,1) both;
+}
+
+.intro-curtain::before,
+.intro-curtain::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+}
+
+.intro-curtain::before {
+  width: 200%;
+  background: var(--intro-frame) center / cover no-repeat;
+}
+
+.intro-curtain::after {
+  width: clamp(24px, 6vw, 120px);
+  background: linear-gradient(var(--edge-direction), #0007, transparent);
+  box-shadow: 0 0 14px #080f2238;
+}
+
+.intro-curtain-left {
+  left: 0;
+  --travel: -104%;
+  --edge-direction: to left;
+}
+.intro-curtain-left::before { left: 0; }
+.intro-curtain-left::after { right: 0; }
+
+.intro-curtain-right {
+  right: 0;
+  --travel: 104%;
+  --edge-direction: to right;
+}
+.intro-curtain-right::before { right: 0; }
+.intro-curtain-right::after { left: 0; }
+
+@keyframes intro-open-curtain {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--travel)); }
+}
+
+html.motion.intro-enabled:not(.intro-revealing) .hero .portrait { animation: none; }
+html.motion.intro-revealing .hero .portrait {
+  transform-origin: center bottom;
+  animation: intro-student 1120ms 580ms cubic-bezier(.2,.8,.23,1) both;
+}
+.intro-revealing .portrait-l { --student-inset: clamp(40px, 11vw, 210px); }
+.intro-revealing .portrait-r { --student-inset: clamp(-210px, -11vw, -40px); }
+
+@keyframes intro-student {
+  from { opacity: 0; transform: translate(var(--student-inset), 15%) scale(.83); }
+  38% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}

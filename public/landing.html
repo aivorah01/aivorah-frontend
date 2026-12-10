@@ -25,6 +25,13 @@
   try { if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('motion'); } catch (e) {}
 })();
 </script>
+<script>
+if (document.documentElement.classList.contains('motion')) {
+  document.documentElement.classList.add('intro-active', 'intro-enabled');
+}
+</script>
+<link rel="stylesheet" href="/home/intro.css" onerror="document.documentElement.classList.remove('intro-active', 'intro-enabled')">
+<script src="/home/intro.js" defer onerror="document.documentElement.classList.remove('intro-active', 'intro-enabled')"></script>
 <style>
   /* ── Theme tokens (homepage-scoped) — Website Redesign, Phase 1 palette ── */
   :root{
@@ -777,6 +784,17 @@
 </style>
 </head>
 <body>
+<section class="site-intro" id="siteIntro" aria-label="Aivorah introduction">
+  <video class="intro-video" id="introVideo" src="/home/ai-tutor-demo.mp4" poster="/home/ai-tutor-poster.jpg"
+    width="1280" height="720" preload="none" playsinline aria-label="Aivorah AI tutor demonstration" aria-describedby="introAudioHelp"
+    disablepictureinpicture disableremoteplayback></video>
+  <p class="sr-only" id="introAudioHelp">If the intro starts silently, tap the video or focus it and press Enter to replay it with sound.</p>
+  <img class="intro-final" id="introFinal" src="/home/ai-tutor-final.jpg" width="1280" height="720" alt="" hidden>
+  <div class="intro-curtains" aria-hidden="true">
+    <div class="intro-curtain intro-curtain-left"></div>
+    <div class="intro-curtain intro-curtain-right"></div>
+  </div>
+</section>
 
 <!-- Decorative artwork, coloured by theme tokens (see --book-*, --leaf, --pencil) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">

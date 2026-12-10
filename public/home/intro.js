@@ -1,0 +1,112 @@
+(function () {
+  const root = document.documentElement;
+  const intro = document.getElementById('siteIntro');
+  if (!root.classList.contains('intro-active')) {
+    intro.remove();
+    return;
+  }
+
+  const video = document.getElementById('introVideo');
+  const finalFrame = document.getElementById('introFinal');
+  const curtain = intro.querySelector('.intro-curtain-left');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  const holdDuration = 2000;
+  const playbackLimit = 30000;
+  let playbackDeadline = setTimeout(closeIntro, playbackLimit);
+  let holdTimer;
+  let revealTimer;
+  let playAttempt = 0;
+  let closed = false;
+  const startupTimer = setTimeout(closeIntro, 8000);
+
+  function closeIntro() {
+    if (closed) return;
+    const returnFocus = intro.contains(document.activeElement);
+    closed = true;
+    clearTimeout(startupTimer);
+    clearTimeout(playbackDeadline);
+    clearTimeout(holdTimer);
+    clearTimeout(revealTimer);
+    listeners.abort();
+    video.pause();
+    intro.remove();
+    root.classList.remove('intro-active', 'intro-revealing');
+    if (returnFocus) {
+      const heading = document.querySelector('.hero h1');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+
+  function revealHome() {
+    if (closed) return;
+    root.classList.add('intro-revealing');
+    curtain.addEventListener('animationend', closeIntro, { ...options, once: true });
+    revealTimer = setTimeout(closeIntro, 2200);
+  }
+
+  function playMuted(attempt) {
+    intro.setAttribute('data-awaiting-audio', '');
+    video.tabIndex = 0;
+    video.muted = true;
+    video.play().catch(function (error) {
+      if (closed || attempt !== playAttempt) return;
+      if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') closeIntro();
+    });
+  }
+
+  function playWithSound(restart) {
+    const attempt = ++playAttempt;
+    if (restart) {
+      video.pause();
+      clearTimeout(holdTimer);
+      clearTimeout(playbackDeadline);
+      playbackDeadline = setTimeout(closeIntro, playbackLimit);
+      finalFrame.hidden = true;
+      video.currentTime = 0;
+    }
+    video.muted = false;
+    video.volume = 1;
+    video.play().then(function () {
+      if (closed || attempt !== playAttempt) return;
+      intro.removeAttribute('data-awaiting-audio');
+      video.removeAttribute('tabindex');
+    }).catch(function (error) {
+      if (closed || attempt !== playAttempt || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') playMuted(attempt);
+      else closeIntro();
+    });
+  }
+
+  function enableSound() {
+    if (root.classList.contains('intro-revealing')) return;
+    if (!video.muted && (!video.paused || video.ended)) return;
+    playWithSound(video.muted);
+  }
+
+  intro.addEventListener('click', enableSound, options);
+  video.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    enableSound();
+  }, options);
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeIntro();
+  }, options);
+  if (reducedMotion.addEventListener) {
+    reducedMotion.addEventListener('change', function () {
+      if (reducedMotion.matches) closeIntro();
+    }, options);
+  }
+  video.addEventListener('playing', function () { clearTimeout(startupTimer); }, options);
+  video.addEventListener('error', closeIntro, options);
+  video.addEventListener('ended', function () {
+    clearTimeout(playbackDeadline);
+    finalFrame.hidden = false;
+    holdTimer = setTimeout(revealHome, holdDuration);
+  }, options);
+
+  playWithSound(false);
+})();

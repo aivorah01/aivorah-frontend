@@ -172,6 +172,25 @@ describe('hero artwork', () => {
   });
 });
 
+describe('opening video', () => {
+  it('keeps the video in the intro and the interactive tutor card below the boards', () => {
+    const intro = body.slice(body.indexOf('id="siteIntro"'), body.indexOf('<header class="hero">'));
+    const tutor = body.slice(body.indexOf('<!-- TUTOR DEMO -->'), body.indexOf('<!-- STUDENT -->'));
+    expect(intro).toMatch(/<video[^>]+id="introVideo"[^>]+playsinline/);
+    expect(intro.slice(0, intro.indexOf('</section>'))).not.toMatch(/<button\b|\scontrols\b/);
+    expect(intro).toContain('intro-curtain-left');
+    expect(intro).toContain('intro-curtain-right');
+    expect(body.match(/<video\b/g)).toHaveLength(1);
+    expect(tutor).toContain('Aivorah Tutor · Grade 5 Maths');
+    expect(tutor).toContain('id="replay"');
+    expect(html).toContain('href="/home/intro.css"');
+    expect(html).toContain('src="/home/intro.js"');
+    for (const file of ['intro.css', 'intro.js', 'ai-tutor-demo.mp4', 'ai-tutor-poster.jpg', 'ai-tutor-final.jpg']) {
+      expect(fs.existsSync(path.join(ROOT, 'public/home', file))).toBe(true);
+    }
+  });
+});
+
 describe('motion', () => {
   it('only hides content for entry effects when motion is allowed', () => {
     // The head script adds html.motion unless the visitor prefers reduced motion…
