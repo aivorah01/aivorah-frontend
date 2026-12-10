@@ -3,7 +3,7 @@
 // service now builds for ICSE lessons). Left: every part with its Narrator transcript. Right: See It + Book Follow-Along,
 // the book being the ICSE study-book chapter at this topic's section.
 import React from 'react';
-import { Platform } from 'react-native';
+import { Image, Platform } from 'react-native';
 import { render, screen, waitFor, userEvent } from '@testing-library/react-native';
 import LessonScreen from '../LessonScreen';
 import icseHindi from './fixtures/icse-hindi-topic.json';
@@ -140,6 +140,32 @@ describe('ICSE Listen tab, like CBSE', () => {
     expect(credit).toHaveTextContent(/College Physics by Paul Peter Urone, Roger Hinrichs, OpenStax, licensed under CC BY 4\.0/);
     expect(credit).toHaveTextContent(/Source/);
     expect(credit).toHaveTextContent(/Licence/);
+  });
+
+  // Pictures, like CBSE: the service puts the open book's figures for this topic into the Learn blocks and onto the
+  // Listen script, each captioned with its CC BY credit.
+  test('an ISC topic shows the open book\'s figure in Learn and on See It, with its credit', async () => {
+    const url = 'https://proj.supabase.co/storage/v1/object/public/isc-books/figures/physics/ch-11/11-2.jpg';
+    const caption = 'Figure 11.2: A fluid exerts pressure on every wall of its container. (OpenStax College Physics, CC BY 4.0)';
+    // jest-expo's fake image loader does not match this React Native version's promise-style getSize.
+    const size = jest.spyOn(Image, 'getSize').mockImplementation(((_u: string, ok?: (w: number, h: number) => void) => { ok?.(900, 500); }) as any);
+    const withFigure = {
+      ...payload,
+      blocks: [payload.blocks[0], { type: 'image', url, caption }, ...payload.blocks.slice(1)],
+      listenScript: [{ ...payload.listenScript[0], visual: { kind: 'image', url, caption } }, ...payload.listenScript.slice(1)],
+    };
+    serve({ ...icseHindi, resources: (icseHindi as any).resources.map((r: any) => (r.resourceType === 'AI_EXPLANATION' ? { ...r, payload: withFigure } : r)) });
+    const user = userEvent.setup();
+    await render(<LessonScreen navigation={nav()} route={route} />);
+
+    await waitFor(() => expect(screen.getByText(/WHAT YOU.LL LEARN/)).toBeTruthy());
+    expect(screen.getByText(caption)).toBeTruthy();
+    expect(screen.getByLabelText(/^Zoom picture/)).toBeTruthy();
+
+    await user.press((await screen.findAllByText('Listen'))[0]);
+    expect(await screen.findByTestId('board-tab-visual')).toHaveTextContent(/See It/);
+    expect(screen.getAllByText(caption).length).toBeGreaterThan(0);
+    size.mockRestore();
   });
 
   test('the ICSE study book (not an open book) shows no credit line', async () => {
