@@ -137,6 +137,16 @@ const LINKING_SCREENS = {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StyleSheet, View, Platform, Text, TextInput, TouchableOpacity, Modal } from 'react-native';
+
+// The homepage intro video (public/landing.html) plays only when a browser tab opens on the homepage itself.
+// A tab that starts anywhere else (Login, Sign up, Book a Demo, the dashboard…) never shows it, so Back to home
+// and Logout open the homepage directly. landing.html sets the same flag once the intro has played.
+if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+  const startPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  if (startPath !== '/' && startPath !== '/landing.html') {
+    try { window.sessionStorage.setItem('aivorah-intro-seen', '1'); } catch { /* storage blocked: intro may replay */ }
+  }
+}
 import ActivityIndicator from './src/components/common/AivorahLoader';
 import { BrandLockup, BrandWordmark } from './src/components/common/BrandLogo';
 import { useFonts } from 'expo-font';
@@ -743,6 +753,12 @@ function RootNavigator() {
   const { isAuthenticated, loading, user, logout } = useAuth();
   const { colors: c, isDark } = useTheme();
   const [verifyDone, setVerifyDone] = useState(false);
+
+  // Signed in → this tab is past the homepage intro, so Logout opens the homepage directly.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isAuthenticated) return;
+    try { window.sessionStorage.setItem('aivorah-intro-seen', '1'); } catch { /* storage blocked */ }
+  }, [isAuthenticated]);
 
   // ── Stale half-registered session guard (founder-reported routing bug) ──
   // Someone who started a signup, closed the browser, and comes back days later
