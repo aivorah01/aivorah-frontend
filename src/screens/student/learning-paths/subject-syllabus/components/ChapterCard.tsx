@@ -57,38 +57,34 @@ export default function ChapterCard({
   // A teacher's own units read "Unit N" like the teacher's document; their topics stay "Topic N".
   const chapterWord = isUnitShaped || (chapter as any).teacherUnit ? 'Unit' : 'Chapter';
   // The questions printed at the end of the chapter in the textbook: the last item after the topics of every book
-  // chapter. Opens once every topic is done; "being prepared" until the server has them (hasExercises).
+  // chapter, shown even while the chapter is collapsed. Opens as soon as the server has them (hasExercises), whether or
+  // not the topics are done; "being prepared" until then.
   const showPractice = !!(chapter as any).pdfFile && !(chapter as any).teacherUnit && !!onOpenExercises;
   const exercisesReady = !!(chapter as any).hasExercises;
-  const topicsLeft = chapter.topics.length - doneCount;
 
   // The chapter's practice (question bank, illustrations, FAQs, rubric): the last item of the chapter.
   const practiceRow = showPractice ? (
             <TouchableOpacity
               testID={`chapter-exercises-${ci}`}
               style={[styles.topicItem, styles.practiceItem, {
-                backgroundColor: exercisesReady && complete ? colors.primary + '14' : colors.bgDark,
-                borderColor: exercisesReady && complete ? colors.primary : colors.borderColor,
-                opacity: exercisesReady && complete ? 1 : 0.7,
+                backgroundColor: exercisesReady ? colors.primary + '14' : colors.bgDark,
+                borderColor: exercisesReady ? colors.primary : colors.borderColor,
+                opacity: exercisesReady ? 1 : 0.7,
               }]}
               activeOpacity={0.7}
-              disabled={!(exercisesReady && complete)}
+              disabled={!(exercisesReady)}
               onPress={onOpenExercises}
             >
-              <Feather name={exercisesReady && complete ? 'edit-3' : 'lock'} size={14} color={exercisesReady && complete ? colors.primary : colors.textMuted} />
+              <Feather name={exercisesReady ? 'edit-3' : 'lock'} size={14} color={exercisesReady ? colors.primary : colors.textMuted} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.topicLabel, { color: colors.textMain }]} numberOfLines={1}>
                   Practice questions from the textbook
                 </Text>
                 <Text testID={`chapter-exercises-note-${ci}`} style={[styles.topicKind, { color: colors.textMuted }]}>
-                  {!exercisesReady
-                    ? 'Being prepared'
-                    : complete
-                      ? 'Question bank · Illustrations · FAQs · Rubric'
-                      : `Finish ${topicsLeft === 1 ? 'the last topic' : `all ${chapter.topics.length} topics`} to unlock`}
+                  {exercisesReady ? 'Question bank · Illustrations · FAQs · Rubric' : 'Being prepared'}
                 </Text>
               </View>
-              {exercisesReady && complete && <Feather name="chevron-right" size={14} color={colors.primary} />}
+              {exercisesReady && <Feather name="chevron-right" size={14} color={colors.primary} />}
             </TouchableOpacity>
   ) : null;
 
@@ -168,7 +164,8 @@ export default function ChapterCard({
         </View>
       )}
 
-      {chapterOnly && !isPending && practiceRow && <View style={styles.topicGrid}>{practiceRow}</View>}
+      {/* A one-topic chapter, or a collapsed one: the practice row still shows under the heading. */}
+      {!isPending && practiceRow && (chapterOnly || !isOpen) && <View style={styles.topicGrid}>{practiceRow}</View>}
 
       {isOpen && !isPending && !chapterOnly && (
         <View style={styles.topicGrid}>
