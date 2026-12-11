@@ -38,7 +38,7 @@ const STUDENT_NAV_ITEMS = [
   { label: 'Profile', icon: 'circle-user-round', screen: 'Profile', group: 'MENU' },
   { label: 'My Learning Paths', icon: 'book-open', screen: 'LearningPaths', group: 'MENU',
     childScreens: [
-      'SubjectTopics', 'SubjectSyllabus', 'ChapterExercises', 'LessonScreen', 'TopicLesson',
+      'SubjectTopics', 'SubjectSyllabus', 'ChapterExercises', 'LessonScreen', 'PracticeSkill', 'TopicLesson',
       'VideoLesson', 'VideoPlayer', 'Quiz', 'Learn5E', 'MathHelper',
       'WordWizard', 'DrawingBuddy', 'AIStoryteller', 'NCERTChapters',
     ] },

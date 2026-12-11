@@ -13,6 +13,7 @@ import { STUDENT_SERVICES } from '../config/roleServices';
 // DashboardScreen stays in the main bundle so the home page needs no extra download.
 const screens = createLazyScreenGroup();
 const LessonScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/lesson-screen/LessonScreen'));
+const PracticeSkillScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/practice-followup/PracticeSkillScreen'));
 const ProfileScreen = screens.lazyScreen(() => import('../screens/student/profile/ProfileScreen'));
 const LearningPathsScreen = screens.lazyScreen(() => import('../screens/student/learning-paths/LearningPathsScreen'));
 const AICoachScreen = screens.lazyScreen(() => import('../screens/student/ai-coach/AICoachScreen'));
@@ -117,6 +118,7 @@ function StudentNavigator() {
       <Drawer.Screen name="ChapterExercises" component={ChapterExercisesScreen} />
       <Drawer.Screen name="TeacherPublishedLearningPath" component={TeacherPublishedLearningPathScreen} />
       <Drawer.Screen name="LessonScreen" component={LessonScreen} />
+      <Drawer.Screen name="PracticeSkill" component={PracticeSkillScreen} />
       <Drawer.Screen name="Learn5E" component={Learn5EScreen} />
       <Drawer.Screen name="MathHelper" component={MathHelperScreen} />
       <Drawer.Screen name="AIStoryteller" component={AIStorytellerScreen} />

@@ -177,10 +177,16 @@ describe('opening video', () => {
     const intro = body.slice(body.indexOf('id="siteIntro"'), body.indexOf('<header class="hero">'));
     const tutor = body.slice(body.indexOf('<!-- TUTOR DEMO -->'), body.indexOf('<!-- STUDENT -->'));
     expect(intro).toMatch(/<video[^>]+id="introVideo"[^>]+playsinline/);
-    expect(intro.slice(0, intro.indexOf('</section>'))).not.toMatch(/<button\b|\scontrols\b/);
+    // No player controls; the only button is "Tap for sound" (shown while the browser keeps the intro muted).
+    const introSection = intro.slice(0, intro.indexOf('</section>'));
+    expect(introSection).not.toMatch(/\scontrols\b/);
+    expect(introSection.match(/<button\b[^>]*>/g)).toEqual(['<button class="intro-sound" type="button" aria-describedby="introAudioHelp">']);
     expect(intro).toContain('intro-curtain-left');
     expect(intro).toContain('intro-curtain-right');
-    expect(body.match(/<video\b/g)).toHaveLength(1);
+    // The intro video plus its decorative blurred copy (portrait screens), both inside the intro.
+    expect(body.match(/<video\b/g)).toHaveLength(2);
+    expect(intro.match(/<video\b/g)).toHaveLength(2);
+    expect(intro).toMatch(/<video class="intro-backdrop"[^>]*aria-hidden="true"/);
     expect(tutor).toContain('Aivorah Tutor · Grade 5 Maths');
     expect(tutor).toContain('id="replay"');
     expect(html).toContain('href="/home/intro.css"');

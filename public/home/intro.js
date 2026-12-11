@@ -8,6 +8,9 @@
 
   const video = document.getElementById('introVideo');
   const finalFrame = document.getElementById('introFinal');
+  // Blurred copy behind the video on portrait screens only; it loads only when it is shown.
+  const backdrop = document.getElementById('introBackdrop');
+  const portrait = window.matchMedia('(orientation: portrait)');
   const curtain = intro.querySelector('.intro-curtain-left');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
@@ -31,6 +34,7 @@
     clearTimeout(revealTimer);
     listeners.abort();
     video.pause();
+    if (backdrop) backdrop.pause();
     intro.remove();
     root.classList.remove('intro-active', 'intro-revealing');
     if (returnFocus) {
@@ -100,6 +104,19 @@
       if (reducedMotion.matches) closeIntro();
     }, options);
   }
+  function syncBackdrop() {
+    if (!backdrop || closed) return;
+    if (!portrait.matches) { backdrop.pause(); return; }
+    if (!backdrop.getAttribute('src')) backdrop.src = video.currentSrc || video.src;
+    backdrop.muted = true;
+    if (Math.abs(backdrop.currentTime - video.currentTime) > 0.3) backdrop.currentTime = video.currentTime;
+    if (video.paused || video.ended) backdrop.pause();
+    else backdrop.play().catch(function () {});
+  }
+  ['playing', 'pause', 'seeked', 'timeupdate'].forEach(function (name) {
+    video.addEventListener(name, syncBackdrop, options);
+  });
+  if (portrait.addEventListener) portrait.addEventListener('change', syncBackdrop, options);
   video.addEventListener('playing', function () { clearTimeout(startupTimer); }, options);
   video.addEventListener('error', closeIntro, options);
   video.addEventListener('ended', function () {
@@ -108,5 +125,6 @@
     holdTimer = setTimeout(revealHome, holdDuration);
   }, options);
 
+  try { window.sessionStorage.setItem('aivorah-intro-seen', '1'); } catch (e) {}
   playWithSound(false);
 })();

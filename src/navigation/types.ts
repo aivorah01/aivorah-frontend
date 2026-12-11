@@ -38,6 +38,7 @@ export type DrawerParamList = {
   ChapterExercises: { pdfFile: string; subject: string; curriculum: string; grade: string; chapterNo?: number; chapterTitle?: string };
   TeacherPublishedLearningPath: { curriculumId: string; title: string };
   LessonScreen: { subject: string; curriculum: string; grade: string; chapterTitle: string; chapterIndex: number; topicIndex: number };
+  PracticeSkill: { subject: string; grade: string; curriculum?: string; topicName?: string; attemptId: string; questionIndex: number; coachMode: 'explain' | 'practice' };
   Learn5E: { topic: string; chapterId: number } | undefined;
   MathHelper: { topic: string; chapterId: number; unit: string; subject?: string; grade?: string; curriculum?: string };
   AIStoryteller: { topic: string; chapterId: number; unit: string; subject?: string; grade?: string; curriculum?: string };

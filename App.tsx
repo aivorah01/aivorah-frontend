@@ -39,6 +39,7 @@ const LINKING_SCREENS = {
   // lesson-reader screens — see SubjectSyllabusScreen.tsx / LessonScreen.tsx).
   SubjectSyllabus: 'subject-syllabus',
   LessonScreen: 'lesson',
+  PracticeSkill: 'practice-skill',
   ReadAloud: 'read-aloud',
   Messages: 'messages',
   Learn5E: 'learn',

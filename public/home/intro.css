@@ -11,7 +11,8 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
   inset: 0;
   z-index: 10000;
   overflow: hidden;
-  background: #101827 url('/home/ai-tutor-poster.jpg') center / cover no-repeat;
+  /* The whole 16:9 frame is always shown; any space around it is the video's night-sky navy. */
+  background: #101e32 url('/home/ai-tutor-poster.jpg') center / contain no-repeat;
 }
 
 .intro-video,
@@ -24,11 +25,49 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
 }
 
 .intro-video,
-.intro-final { object-fit: cover; object-position: center; }
+.intro-final { object-fit: contain; object-position: center; }
+/* Portrait screens: the bands around the 16:9 video show a soft blurred copy of it (decorative). */
+.intro-backdrop { display: none; }
+@media (orientation: portrait) {
+  .intro-active .intro-backdrop {
+    display: block;
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    filter: blur(28px) brightness(.62) saturate(1.15);
+    pointer-events: none;
+  }
+}
+.intro-revealing .intro-backdrop { display: none; }
 .intro-video:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
 .intro-final { pointer-events: none; }
 .intro-final[hidden] { display: none; }
 .site-intro[data-awaiting-audio] { cursor: pointer; }
+
+/* Shown while the browser keeps the intro muted (no tap on the page yet); a tap restarts it with sound. */
+.intro-sound {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  background: #101e32cc;
+  color: #fff;
+  font: 600 15px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 24px #0006;
+}
+.site-intro[data-awaiting-audio] .intro-sound { display: inline-flex; }
+.intro-revealing .intro-sound { display: none; }
+.intro-sound:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .intro-curtains { display: none; pointer-events: none; }
 .intro-revealing .site-intro { background: transparent; pointer-events: none; }
@@ -53,7 +92,7 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
 
 .intro-curtain::before {
   width: 200%;
-  background: var(--intro-frame) center / cover no-repeat;
+  background: var(--intro-frame) center / contain no-repeat, #101e32;
 }
 
 .intro-curtain::after {
