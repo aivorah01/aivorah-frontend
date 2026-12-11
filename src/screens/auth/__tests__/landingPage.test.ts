@@ -177,10 +177,8 @@ describe('opening video', () => {
     const intro = body.slice(body.indexOf('id="siteIntro"'), body.indexOf('<header class="hero">'));
     const tutor = body.slice(body.indexOf('<!-- TUTOR DEMO -->'), body.indexOf('<!-- STUDENT -->'));
     expect(intro).toMatch(/<video[^>]+id="introVideo"[^>]+playsinline/);
-    // No player controls; the only button is "Tap for sound" (shown while the browser keeps the intro muted).
-    const introSection = intro.slice(0, intro.indexOf('</section>'));
-    expect(introSection).not.toMatch(/\scontrols\b/);
-    expect(introSection.match(/<button\b[^>]*>/g)).toEqual(['<button class="intro-sound" type="button" aria-describedby="introAudioHelp">']);
+    // No buttons or player controls: a muted start gets its sound from the visitor's first touch.
+    expect(intro.slice(0, intro.indexOf('</section>'))).not.toMatch(/<button\b|\scontrols\b/);
     expect(intro).toContain('intro-curtain-left');
     expect(intro).toContain('intro-curtain-right');
     // The intro video plus its decorative blurred copy (portrait screens), both inside the intro.

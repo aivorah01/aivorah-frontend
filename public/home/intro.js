@@ -107,7 +107,13 @@
   }, options);
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') closeIntro();
+    else enableSound();
   }, options);
+  // Browsers start a video with sound only after the visitor has touched, clicked or pressed a key on the
+  // page. When the intro had to start muted, the first such touch anywhere turns the sound on — no buttons.
+  ['pointerup', 'touchend', 'mousedown'].forEach(function (name) {
+    document.addEventListener(name, enableSound, options);
+  });
   if (reducedMotion.addEventListener) {
     reducedMotion.addEventListener('change', function () {
       if (reducedMotion.matches) closeIntro();

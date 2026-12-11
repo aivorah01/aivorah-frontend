@@ -55,28 +55,6 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
 .intro-final[hidden] { display: none; }
 .site-intro[data-awaiting-audio] { cursor: pointer; }
 
-/* Shown while the browser keeps the intro muted (no tap on the page yet); a tap restarts it with sound. */
-.intro-sound {
-  display: none;
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  align-items: center;
-  gap: 8px;
-  padding: 12px 22px;
-  border: 1px solid #ffffff59;
-  border-radius: 999px;
-  background: #101e32cc;
-  color: #fff;
-  font: 600 15px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
-  cursor: pointer;
-  box-shadow: 0 6px 24px #0006;
-}
-.site-intro[data-awaiting-audio] .intro-sound { display: inline-flex; }
-.intro-revealing .intro-sound { display: none; }
-.intro-sound:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .intro-curtains { display: none; pointer-events: none; }
 .intro-revealing .site-intro { background: transparent; pointer-events: none; }
