@@ -41,6 +41,15 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
   }
 }
 .intro-revealing .intro-backdrop { display: none; }
+
+/* Landscape screens (desktop, laptop, TV, a sideways tablet or phone): fill the whole display, like a
+   full-screen video. Portrait screens keep the whole frame with the blurred fill above. */
+@media (orientation: landscape) {
+  .intro-active .site-intro { background-size: cover; }
+  .intro-video,
+  .intro-final { object-fit: cover; }
+  .intro-curtain::before { background-size: cover; }
+}
 .intro-video:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
 .intro-final { pointer-events: none; }
 .intro-final[hidden] { display: none; }
@@ -116,6 +125,17 @@ html.intro-active:not(.intro-revealing) body > :not(.site-intro) { visibility: h
 }
 .intro-curtain-right::before { right: 0; }
 .intro-curtain-right::after { left: 0; }
+
+/* Phones held upright play the portrait video, filling the screen (no blurred bands needed). */
+.intro-phone .site-intro { --intro-frame: url('/home/ai-tutor-mobile-final.jpg'); }
+.intro-active.intro-phone:not(.intro-revealing) .site-intro {
+  background-image: url('/home/ai-tutor-mobile-poster.jpg');
+  background-size: cover;
+}
+.intro-phone .intro-video,
+.intro-phone .intro-final { object-fit: cover; }
+.intro-phone .intro-curtain::before { background-size: cover; }
+html.intro-phone .intro-backdrop { display: none; }
 
 @keyframes intro-open-curtain {
   from { transform: translateX(0); }

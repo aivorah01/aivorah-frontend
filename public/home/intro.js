@@ -11,6 +11,15 @@
   // Blurred copy behind the video on portrait screens only; it loads only when it is shown.
   const backdrop = document.getElementById('introBackdrop');
   const portrait = window.matchMedia('(orientation: portrait)');
+  // Phones held upright get the portrait cut of the intro (720×1280), with its own poster and end frame.
+  // Chosen once, when the intro starts. Tablets, desktops and TVs keep the 16:9 video.
+  const phone = window.matchMedia('(orientation: portrait) and (max-width: 767px)').matches;
+  if (phone) {
+    root.classList.add('intro-phone');
+    video.poster = '/home/ai-tutor-mobile-poster.jpg';
+    video.src = '/home/ai-tutor-mobile.mp4';
+    finalFrame.src = '/home/ai-tutor-mobile-final.jpg';
+  }
   const curtain = intro.querySelector('.intro-curtain-left');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
@@ -106,7 +115,7 @@
   }
   function syncBackdrop() {
     if (!backdrop || closed) return;
-    if (!portrait.matches) { backdrop.pause(); return; }
+    if (phone || !portrait.matches) { backdrop.pause(); return; }
     if (!backdrop.getAttribute('src')) backdrop.src = video.currentSrc || video.src;
     backdrop.muted = true;
     if (Math.abs(backdrop.currentTime - video.currentTime) > 0.3) backdrop.currentTime = video.currentTime;
