@@ -26,10 +26,12 @@ import {
 // (see editingBulkItemId in the screen) — the SAME modal works for both
 // flows, not a duplicate, which is why it only takes a generic quiz/setQuiz
 // pair rather than anything upload- or bulk-specific.
-export function InteractiveQuizPreviewModal({ quiz, setQuiz, onClose, trail }: {
+export function InteractiveQuizPreviewModal({ quiz, setQuiz, onClose, trail, onRegenerate }: {
   quiz: any;
   setQuiz: (v: any) => void;
   onClose: () => void;
+  /** Generate the quiz again from the same worksheet (offered when the pictures couldn't be read). */
+  onRegenerate?: () => void;
   /** Where the teacher came from, e.g. ['Assignments', 'New', 'Upload Worksheet'] (breadcrumb). */
   trail?: string[];
 }) {
@@ -302,9 +304,24 @@ export function InteractiveQuizPreviewModal({ quiz, setQuiz, onClose, trail }: {
               </Text>
             </View>
             {(interactiveQuiz as any).visualUnderstandingAvailable === false && (
-              <Text testID="quiz-preview-text-only-note" style={{ color: t.textMain, fontSize: 12, marginTop: 6, marginLeft: 23 }}>
-                Read from the worksheet’s text only (no vision AI available right now) — pictures are included, but answers to picture-based questions need you in Edit.
-              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 6, marginLeft: 23 }}>
+                <Text testID="quiz-preview-text-only-note" style={{ flex: 1, minWidth: 220, color: t.textMain, fontSize: 12, lineHeight: 18 }}>
+                  {conversionReport.visionNote || (interactiveQuiz as any).visionUnavailableReason
+                    || 'Read from the worksheet’s text only (the picture-reading AI was not available) — pictures are included, but answers to picture-based questions need you in Edit.'}
+                </Text>
+                {onRegenerate && (
+                  <TouchableOpacity
+                    testID="quiz-preview-retry"
+                    accessibilityRole="button"
+                    onPress={onRegenerate}
+                    activeOpacity={0.8}
+                    style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 10, backgroundColor: t.primary, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                  >
+                    <Feather name="refresh-cw" size={14} color={t.onPrimary} />
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: t.onPrimary }}>Retry</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
             {conversionReport.taskCountWarning && (
               <Text style={{ color: t.accentRed, fontSize: 12, marginTop: 6, marginLeft: 23, fontWeight: '700' }}>

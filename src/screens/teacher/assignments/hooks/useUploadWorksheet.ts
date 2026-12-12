@@ -55,6 +55,10 @@ export function pickDetectedCurriculum(raw: string, teacherCurricula: string[]):
   return teacherCurricula.find((t) => key(t) === key(c)) ?? null;
 }
 
+// How long the upload wizard waits for the quiz job: a little over the
+// server's own 12-minute job limit, so the server's clear reason arrives.
+export const QUIZ_JOB_WAIT_MS = 13 * 60 * 1000;
+
 export function useUploadWorksheet({
   user, title, setTitle, chapter, setChapter, subject, setSubject, grade, setGrade, curriculum, setCurriculum,
   gradeOptions, effectiveGrade, effectiveCurriculum, selectedLanguage, setSelectedLanguage,
@@ -77,6 +81,10 @@ export function useUploadWorksheet({
   // Interactive quiz generation (Claude Vision primary, Mistral fallback)
   const [interactiveQuiz, setInteractiveQuiz] = useState<any>(null);
   const [generatingInteractiveQuiz, setGeneratingInteractiveQuiz] = useState(false);
+  // Why the last generation failed, shown under the Generate button with a
+  // Retry (Alert.alert does nothing on the website, so a failed job used to
+  // leave the teacher with no message at all).
+  const [interactiveQuizError, setInteractiveQuizError] = useState('');
   const [showInteractivePreview, setShowInteractivePreview] = useState(false);
   // Upload wizard step: 1=Upload & Classify, 2=Generate & Review, 3=Assign & Publish
   const [uploadStep, setUploadStep] = useState<1 | 2 | 3>(1);
@@ -343,6 +351,7 @@ export function useUploadWorksheet({
     if (generatingInteractiveQuiz) return;
     setGeneratingInteractiveQuiz(true);
     setInteractiveQuiz(null);
+    setInteractiveQuizError('');
     try {
       // Prefer original PDF (sends ALL pages to Gemini Vision) over single-page images.
       // CRITICAL: only ever use a PDF that belongs to the CURRENT docFiles set — an
@@ -405,7 +414,11 @@ export function useUploadWorksheet({
         });
         const jobData = await jobRes.json();
         if (!jobRes.ok || !jobData.jobId) throw new Error(jobData.error || 'Could not start quiz generation.');
-        data = await pollJob(jobData.jobId, ASSIGNMENTS_SERVER_URL);
+        // A worksheet with pictures takes 3+ minutes on the server (page
+        // reading + vision AI, longer when the AI is busy). The server fails a
+        // job itself after 12 minutes with a clear reason, so wait a little
+        // longer than that instead of giving up at 6 (the old default).
+        data = await pollJob(jobData.jobId, ASSIGNMENTS_SERVER_URL, { intervalMs: 3000, timeoutMs: QUIZ_JOB_WAIT_MS });
       }
       if (data.quiz) {
         // Force school/curriculum to the teacher's REAL account values, always —
@@ -432,10 +445,12 @@ export function useUploadWorksheet({
         setInteractiveQuiz(quizData);
         setShowInteractivePreview(true);
       } else {
-        Alert.alert('Error', data.error || 'Failed to generate interactive quiz');
+        setInteractiveQuizError(data.error || 'The quiz could not be generated.');
+        if (Platform.OS !== 'web') Alert.alert('Could not generate the quiz', data.error || 'Failed to generate interactive quiz');
       }
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to generate interactive quiz');
+      setInteractiveQuizError(err.message || 'The quiz could not be generated.');
+      if (Platform.OS !== 'web') Alert.alert('Could not generate the quiz', err.message || 'Failed to generate interactive quiz');
     } finally {
       setGeneratingInteractiveQuiz(false);
     }
@@ -509,6 +524,7 @@ export function useUploadWorksheet({
     extractedQuestions, setExtractedQuestions, showPreview, setShowPreview,
     generatingFromExtracted, setGeneratingFromExtracted,
     interactiveQuiz, setInteractiveQuiz, generatingInteractiveQuiz, setGeneratingInteractiveQuiz,
+    interactiveQuizError, setInteractiveQuizError,
     showInteractivePreview, setShowInteractivePreview,
     uploadStep, setUploadStep, uploadScrollRef,
     pickDoc, addPreparedWorksheet, generateInteractiveQuiz, generateQuizFromExtracted, resetUploadState,
