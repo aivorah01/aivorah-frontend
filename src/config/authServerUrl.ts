@@ -1,4 +1,5 @@
 import { LEGACY_ACCOUNT_BACKEND, USE_LOCAL_SERVICES } from './localServices';
+import { liveServiceUrl } from './cloudRun';
 
 // Auth microservice base URL (aivorah-auth-service) — /user/sync, /user/role,
 // /user/send-verification, /user/verify/:token, /user/check-verified,
@@ -9,7 +10,7 @@ import { LEGACY_ACCOUNT_BACKEND, USE_LOCAL_SERVICES } from './localServices';
 // account got suspended for billing). Temporary URL until the account's custom
 // domain/naming is sorted out — Render appended a random suffix since the
 // original name is still claimed by the suspended account.
-export const LIVE_SERVICE = 'https://aivorah-auth-service-1.onrender.com';
+export const LIVE_SERVICE = liveServiceUrl('aivorah-auth-service', 'https://aivorah-auth-service-1.onrender.com');
 
 const AUTH_SERVER_URL =
   USE_LOCAL_SERVICES ? 'http://localhost:4001' : (LEGACY_ACCOUNT_BACKEND ?? LIVE_SERVICE);

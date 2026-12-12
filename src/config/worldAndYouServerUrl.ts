@@ -1,5 +1,6 @@
 import { USE_LOCAL_SERVICES } from './localServices';
 import { Platform } from 'react-native';
+import { liveServiceUrl } from './cloudRun';
 
 // "The World & You" backend base URL — routed to the standalone
 // aivorah-world-and-you-service microservice, deployed live on Render.
@@ -11,7 +12,7 @@ import { Platform } from 'react-native';
 // original name is still claimed by the suspended account.
 declare const __DEV__: boolean;
 
-const LIVE_SERVICE = 'https://aivorah-world-and-you-service-kt7l.onrender.com';
+const LIVE_SERVICE = liveServiceUrl('aivorah-world-and-you-service', 'https://aivorah-world-and-you-service-kt7l.onrender.com');
 
 const WORLD_AND_YOU_SERVER_URL =
   USE_LOCAL_SERVICES ? 'http://localhost:3010' : LIVE_SERVICE;

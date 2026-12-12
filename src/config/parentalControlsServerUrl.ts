@@ -1,5 +1,6 @@
 import { USE_LOCAL_SERVICES } from './localServices';
 import { Platform } from 'react-native';
+import { liveServiceUrl } from './cloudRun';
 
 // Parental Controls microservice (aivorah-parental-controls-service) -
 // screen-time limits/weekly cap/allowed hours/break enforcer/subject filter,
@@ -8,7 +9,7 @@ import { Platform } from 'react-native';
 // deployment.
 declare const __DEV__: boolean;
 
-const LIVE_SERVICE = 'https://aivorah-parental-controls-service-9p05.onrender.com';
+const LIVE_SERVICE = liveServiceUrl('aivorah-parental-controls-service', 'https://aivorah-parental-controls-service-9p05.onrender.com');
 
 // EXPO_PUBLIC_PARENTAL_CONTROLS_URL points only this service elsewhere (e.g. a local copy).
 const OVERRIDE = process.env.EXPO_PUBLIC_PARENTAL_CONTROLS_URL;
