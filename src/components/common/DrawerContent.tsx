@@ -139,9 +139,9 @@ const SUPER_ADMIN_NAV_ITEMS = [
   { label: 'Settings',          icon: 'settings',       screen: 'TeacherSettings',     group: 'SYSTEM' },
 ];
 
-const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; group: string; params?: Record<string, any> }[] = [
+const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; group: string; params?: Record<string, any>; childScreens?: string[] }[] = [
   { label: 'Overview',           icon: 'grid',          screen: 'SchoolAdminDashboard',    group: 'WORKSPACE' },
-  { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT' },
+  { label: 'Students',           icon: 'users',         screen: 'SchoolAdminStudents',      group: 'STUDENT MANAGEMENT', childScreens: ['SchoolAdminStudentDetails', 'SchoolAdminAddStudent'] },
   { label: 'Grades & Sections',  icon: 'list',          screen: 'SchoolAdminGradesSections', group: 'ACADEMIC STRUCTURE' },
   { label: 'Classes',            icon: 'layers',        screen: 'SchoolAdminClasses',       group: 'ACADEMIC STRUCTURE' },
   { label: 'Attendance',         icon: 'clipboard',     screen: 'SchoolAdminAttendance',    group: 'ACADEMIC STRUCTURE' },
@@ -159,7 +159,7 @@ const SCHOOL_ADMIN_NAV_ITEMS: { label: string; icon: string; screen: string; gro
 export default function DrawerContent(props: any) {
   const { state, navigation } = props;
   const currentRoute = state.routes[state.index]?.name;
-  const { logout, user, updateUser } = useAuth();
+  const { logout, user } = useAuth();
   const { colors, themeMode, setThemeMode, portal } = useTheme();
   // Redesigned portals (student, teacher) share these nav/header styles.
   const isStudentPortal = !!portal; // student, teacher or parent
@@ -381,7 +381,7 @@ export default function DrawerContent(props: any) {
         </View>
         )}
 
-        <SwitchProfile testIDPrefix="drawer" onNavigate={(screen) => { try { navigation.navigate(screen); } catch (_) {} }} />
+        <SwitchProfile testIDPrefix="drawer" onNavigate={(screen) => { try { navigation.navigate(screen); } catch { /* not on this navigator */ } }} />
 
         {user && (
           <View style={styles.userRow}>

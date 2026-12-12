@@ -1,5 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
-import React from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { schoolAdminStudentsService, type StudentRow } from '../services/schoolAdminStudentsService';
 import { normalizeCurriculum } from '../../../../utils/curriculum';
 
@@ -40,6 +39,20 @@ export function useStudentsListState(
   const [sectionFilter, setSectionFilter] = useState('all');
   const [sortKey, setSortKey] = useState<SortKey>('admissionNumber');
   const [sortAsc, setSortAsc] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  // The search box updates `query` on every keystroke; the server is asked
+  // 300 ms after typing stops.
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+  // Any change to what is listed starts again at page 1.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- filters changed, external sync
+    setPage(1);
+  }, [debouncedQuery, statusFilter, curriculumFilter, gradeFilter, sectionFilter, sortKey, sortAsc, pageSize]);
 
   // The FULL set of Grade/Section/Curriculum values that exist anywhere in
   // the school — fetched from a dedicated facets endpoint, NOT derived from
@@ -80,11 +93,12 @@ export function useStudentsListState(
         status: effectiveStatus,
         sort: sortKey,
         dir: sortAsc ? 'asc' : 'desc',
-        search: query,
+        search: debouncedQuery,
         curriculum: curriculumFilter,
         grade: gradeFilter,
         section: sectionFilter,
-        limit: 100
+        page,
+        limit: pageSize,
       });
 
       if (seq !== loadSeq.current) return;
@@ -97,7 +111,7 @@ export function useStudentsListState(
       setLoading(false);
       setRefreshing(false);
     }
-  }, [userEmail, query, statusFilter, curriculumFilter, gradeFilter, sectionFilter, sortKey, sortAsc, isArchivedRoute]);
+  }, [userEmail, debouncedQuery, statusFilter, curriculumFilter, gradeFilter, sectionFilter, sortKey, sortAsc, isArchivedRoute, page, pageSize]);
 
   // Once a specific IB program is chosen in the Curriculum filter, Grade
   // narrows to that program's fixed range (e.g. IB PYP -> Grade 1-5)
@@ -156,6 +170,7 @@ export function useStudentsListState(
     gradeFilter, setGradeFilter,
     sectionFilter, setSectionFilter,
     sortKey, sortAsc, toggleSort,
+    page, setPage, pageSize, setPageSize,
     facetGrades, facetSections, facetCurriculums,
     statusOptions, gradeOptions, sectionOptions, curriculumOptions,
     load, loadFacets,

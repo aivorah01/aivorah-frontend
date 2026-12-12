@@ -1,26 +1,23 @@
 /**
- * School Admin — Student Administration (V1 write access).
+ * School Admin — Students.
  *
- * Ported from the approved Claude Design prototype ("Aivorah Student
- * Administration.dc.html") but re-themed to Aivorah's own system per explicit
- * instruction: Inter (fonts.serif), existing color tokens, existing card/
- * table conventions from SchoolAdminPeopleScreen — not the prototype's
- * Sora/Source Serif fonts or oklch palette.
- *
- * school_admin is an operational manager (confirmed 2026-07-12), so this
- * screen is real write access, not a read-only oversight view: add a
- * student, change status, bulk status change — all scoped server-side to
- * the admin's own school (GET/POST/PATCH aivorah-school-admin-service
- * /school-admin/students*).
+ * Roster with live counts, search (name, email, admission number), combined
+ * Curriculum / Grade / Section / Status filters, pagination, and the three
+ * ways to add a student behind one "Add Student" menu:
+ *   - Add Individual Student -> the existing form (SchoolAdminAddStudent)
+ *   - Add Existing Student   -> AddExistingStudentModal (lookup, enroll or
+ *                               request a transfer)
+ *   - Bulk Import Students   -> the existing import (SchoolAdminBulkImport)
+ * Rows open Student Details (SchoolAdminStudentDetails). Transfers that need
+ * this school's decision, or that it asked for, show above the table.
+ * Everything is scoped server-side to the admin's own school
+ * (aivorah-school-admin-service /school-admin/students*).
  *
  * Also mounted as SchoolAdminArchivedStudents (school-admin/students/archived)
- * — its own route/URL, not a params-only shortcut into this one, so the
- * sidebar highlight, browser URL, and a hard refresh all stay correct. The
- * component tells the two apart via `route.name` (isArchivedRoute below);
- * see Sidebar.tsx / DrawerContent.tsx for the matching nav-item split.
+ * — its own route/URL, told apart via `route.name` (isArchivedRoute below).
  */
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, TextInput, Pressable, Platform, Modal } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl, TextInput, Pressable, Modal, TouchableOpacity } from 'react-native';
 import ActivityIndicator from '../../../components/common/AivorahLoader';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -28,32 +25,30 @@ import Header from '../../../components/common/Header';
 import ScreenLayout from '../../../components/common/ScreenLayout';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
-import { useResponsive } from '../../../hooks/useResponsive';
 import { spacing, radius, fonts } from '../../../theme';
 import type { AppColors } from '../../../theme';
-import { schoolAdminStudentsService, type StudentRow, type StudentDetail, type StudentEditPatch } from './services/schoolAdminStudentsService';
-import { statusTint, formatLastActive } from './utils/studentFormatters';
+import {
+  schoolAdminStudentsService, type StudentRow, type StudentsSummary, type TransferRequests,
+} from './services/schoolAdminStudentsService';
 import { FilterDropdown } from './components/FilterDropdown';
-import { StatusPill } from './components/StatusPill';
-import { StudentDetailDrawer } from './components/StudentDetailDrawer';
-import { StudentsToolbar } from './components/StudentsToolbar';
 import { StudentsBulkActionBar } from './components/StudentsBulkActionBar';
-import { STATUS_LABEL } from './constants';
+import { AddStudentMenu, type AddStudentChoice } from './components/AddStudentMenu';
+import { AddExistingStudentModal } from './components/AddExistingStudentModal';
+import { StudentStatCards } from './components/StudentStatCards';
+import { StudentsTable } from './components/StudentsTable';
+import { StudentsPagination } from './components/StudentsPagination';
+import { TransferRequestsPanel } from './components/TransferRequestsPanel';
+import { SABanner, SAButton, SCOPE, useScopedFocusStyles, useStudentsLayout } from './ui/StudentsUi';
 import { promoteGradeChoices, gradeNum, ALL_GRADE_CHIPS } from './utils/promoteGradeChoices';
-import { useStudentsListState, getGradesForCurriculum, type StatusFilter, type SortKey } from './hooks/useStudentsListState';
+import { useStudentsListState, getGradesForCurriculum, type StatusFilter } from './hooks/useStudentsListState';
 
 export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
   const { colors } = useTheme();
-  const { isMobile, width } = useResponsive();
-  // Table needs ~700px; tablets with the sidebar get compact rows instead of clipped columns.
-  const compactRows = isMobile || width < 1100;
+  const { isMobile, isDesktop, isTV } = useStudentsLayout();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
+  useScopedFocusStyles();
 
-  // SchoolAdminArchivedStudents is its own route/URL (school-admin/students/archived),
-  // not a filter applied to the regular Students screen — the route is the
-  // source of truth for "archived mode", not runtime params, so a hard
-  // refresh on that URL still lands here showing only archived students.
   const isArchivedRoute = route?.name === 'SchoolAdminArchivedStudents';
 
   const {
@@ -64,7 +59,8 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
     gradeFilter, setGradeFilter,
     sectionFilter, setSectionFilter,
     sortKey, sortAsc, toggleSort,
-    facetGrades, facetSections, facetCurriculums,
+    page, setPage, pageSize, setPageSize,
+    facetGrades, facetSections,
     statusOptions, gradeOptions, sectionOptions, curriculumOptions,
     load, loadFacets,
   } = useStudentsListState(
@@ -74,14 +70,48 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
   );
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<StudentDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-
   const [promoteOpen, setPromoteOpen] = useState(false);
+  const [existingOpen, setExistingOpen] = useState(false);
+  const [summary, setSummary] = useState<StudentsSummary | null>(null);
+  const [transfers, setTransfers] = useState<TransferRequests | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  useFocusEffect(useCallback(() => { load(); loadFacets(); }, [load, loadFacets]));
+  const adminEmail = user?.email;
+  const loadSummary = useCallback(async () => {
+    if (!adminEmail) return;
+    const [s, t] = await Promise.all([
+      schoolAdminStudentsService.getSummary(adminEmail).catch(() => null),
+      schoolAdminStudentsService.getTransferRequests(adminEmail).catch(() => null),
+    ]);
+    setSummary(s);
+    setTransfers(t);
+  }, [adminEmail]);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([load(), loadFacets(), loadSummary()]);
+  }, [load, loadFacets, loadSummary]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { loadFacets(); loadSummary(); }, [loadFacets, loadSummary]));
+
+  // Opened from elsewhere with ?openExisting (e.g. Add Student menu on another screen).
+  React.useEffect(() => {
+    if (route?.params?.openExisting) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- route param, external sync
+      setExistingOpen(true);
+      navigation?.setParams?.({ openExisting: undefined });
+    }
+  }, [route?.params?.openExisting, navigation]);
+
+  // Outcome message handed back by Student Details (e.g. after Remove Student from School).
+  React.useEffect(() => {
+    const msg = route?.params?.notice;
+    if (msg) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- route param, external sync
+      setNotice(msg);
+      navigation?.setParams?.({ notice: undefined });
+    }
+  }, [route?.params?.notice, navigation]);
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -90,9 +120,8 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
       return next;
     });
   }
-
   function toggleSelectAll() {
-    setSelected((prev) => prev.size === items.length ? new Set() : new Set(items.map((i) => i.id)));
+    setSelected((prev) => (prev.size === items.length ? new Set() : new Set(items.map((i) => i.id))));
   }
 
   async function applyBulkStatus(status: 'active' | 'inactive' | 'archived') {
@@ -100,24 +129,19 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
     try {
       await schoolAdminStudentsService.bulkUpdateStatus(Array.from(selected), status, user.email);
       setSelected(new Set());
-      load();
+      refreshAll();
     } catch { setError('Failed to update selected students.'); }
   }
 
-  // "Promote Students" — moves the selected students' Grade (and optionally
-  // Section) in one write, mirroring applyBulkStatus's fire-and-refresh
-  // pattern exactly. Only grade/section change server-side; id, email,
-  // admission number, and every other table (assignments, attendance,
-  // reports, stats) are untouched — see POST /students/bulk-grade.
-  // Returns an error string on failure, or null on success, so the dialog can
-  // stay open and show the message instead of silently closing.
+  // Promote: only grade/section change server-side (POST /students/bulk-grade);
+  // returns an error string so the dialog can stay open with the message.
   async function applyPromote(targetGrade: string, targetSection: string, studentIds?: string[]): Promise<string | null> {
     const ids = studentIds && studentIds.length > 0 ? studentIds : Array.from(selected);
     if (!user?.email || ids.length === 0) return 'Select at least one student.';
     try {
       await schoolAdminStudentsService.bulkPromote(ids, targetGrade, targetSection, user.email);
       setSelected(new Set());
-      await Promise.all([load(), loadFacets()]); // list + filter options must reflect the new grade/curriculum
+      await refreshAll();
       setPromoteOpen(false);
       return null;
     } catch (err: any) {
@@ -125,113 +149,119 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
     }
   }
 
-  async function openDetail(id: string) {
-    setDetailId(id);
-    setDetail(null);
-    setDetailLoading(true);
-    try {
-      const data = await schoolAdminStudentsService.getStudentDetail(id, user!.email);
-      setDetail(data);
-    } catch { /* Error handling could go here */ }
-    finally { setDetailLoading(false); }
+  const openDetails = (id: string, edit = false) => navigation.navigate('SchoolAdminStudentDetails', { id, ...(edit ? { edit: true } : {}) });
+
+  function onAddChoice(choice: AddStudentChoice) {
+    if (choice === 'individual') navigation.navigate('SchoolAdminAddStudent');
+    else if (choice === 'bulk') navigation.navigate('SchoolAdminBulkImport');
+    else setExistingOpen(true);
   }
 
-  async function changeDetailStatus(status: 'active' | 'inactive' | 'archived') {
-    if (!detail || !user?.email) return;
+  const transferAction = (fn: () => Promise<unknown>, done: string) => async (): Promise<string | null> => {
     try {
-      await schoolAdminStudentsService.updateStudentStatus(detail.id, status, user.email);
-      setDetailId(null);
-      setDetail(null);
-      load();
-    } catch { /* Error handling could go here */ }
-  }
-
-  // Returns an error string on failure, or null on success — lets the drawer
-  // keep its edit form open and show the message inline instead of closing.
-  async function saveDetailEdits(patch: StudentEditPatch): Promise<string | null> {
-    if (!detail || !user?.email) return 'Not ready';
-    try {
-      await schoolAdminStudentsService.updateStudent(detail.id, patch, user.email);
-      await openDetail(detail.id); // refetch so the drawer shows the saved values
-      load();                       // refresh the list row too
+      await fn();
+      setNotice(done);
+      await refreshAll();
       return null;
     } catch (err: any) {
-      return err.message || 'Failed to save. Check your connection.';
+      return err.message || 'Something went wrong.';
     }
+  };
+
+  const filtersActive = !!query.trim() || curriculumFilter !== 'all' || gradeFilter !== 'all' || sectionFilter !== 'all' || (!isArchivedRoute && statusFilter !== 'all');
+  function clearFilters() {
+    setQuery(''); setCurriculumFilter('all'); setGradeFilter('all'); setSectionFilter('all');
+    if (!isArchivedRoute) setStatusFilter('all');
   }
 
-  async function deleteDetailStudent(): Promise<string | null> {
-    if (!detail || !user?.email) return 'Not ready';
-    try {
-      await schoolAdminStudentsService.deleteStudent(detail.id, user.email);
-      setDetailId(null);
-      setDetail(null);
-      load();
-      return null;
-    } catch (err: any) {
-      return err.message || 'Failed to delete. Check your connection.';
-    }
-  }
-
-  function renderSortHeader(label: string, key: SortKey) {
-    const active = sortKey === key;
-    return (
-      <Pressable
-        style={({ hovered }: any) => [styles.th, Platform.OS === 'web' && hovered && styles.thHovered]}
-        onPress={() => toggleSort(key)}
-        accessibilityRole="button"
-        accessibilityLabel={`Sort by ${label}`}
-      >
-        <Text style={[styles.thText, active && styles.thTextActive]}>{label}</Text>
-        {active && <Feather name={sortAsc ? 'arrow-up' : 'arrow-down'} size={11} color={colors.accentYellow} />}
-      </Pressable>
-    );
-  }
+  const title = isArchivedRoute ? 'Archived Students' : 'Students';
+  const subtitle = isArchivedRoute
+    ? `${total} archived student${total === 1 ? '' : 's'}`
+    : 'Manage student records, enrollment and school access.';
 
   return (
     <ScreenLayout>
-      <View style={styles.screen}>
-        <Header
-          title={isArchivedRoute ? 'Archived Students' : 'Students'}
-          subtitle={isArchivedRoute
-            ? `${total} archived student${total === 1 ? '' : 's'}`
-            : facetGrades.length > 0
-              ? `${total} student${total === 1 ? '' : 's'} across ${facetGrades.length} grade${facetGrades.length === 1 ? '' : 's'}`
-              : `${total} student${total === 1 ? '' : 's'} in your school`}
-          onMenuPress={() => navigation?.openDrawer?.()}
-        />
+      <View style={styles.screen} {...SCOPE}>
+        <Header title={title} subtitle={subtitle} onMenuPress={() => navigation?.openDrawer?.()} />
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, isMobile && styles.contentMobile, isTV && styles.contentTV]}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.accentYellow} />}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); refreshAll(); }} tintColor={colors.primary} />}
         >
-          <StudentsToolbar
-            query={query}
-            onQueryChange={setQuery}
-            onImport={() => navigation?.navigate?.('SchoolAdminBulkImport')}
-            onAddStudent={() => navigation.navigate('SchoolAdminAddStudent')}
-            colors={colors}
-          />
+          {!isArchivedRoute && (
+            <StudentStatCards summary={summary} loading={!summary} onFilterStatus={(s) => setStatusFilter(s)} />
+          )}
 
-          <View style={styles.filterRow}>
-            {curriculumOptions.length > 1 && (
-              <FilterDropdown label="All curricula" value={curriculumFilter} onChange={setCurriculumFilter} options={curriculumOptions} colors={colors} />
-            )}
-            <FilterDropdown label="All grades" value={gradeFilter} onChange={setGradeFilter} options={gradeOptions} colors={colors} />
-            <FilterDropdown label="All sections" value={sectionFilter} onChange={setSectionFilter} options={sectionOptions} colors={colors} />
-            {/* Status is fixed to "archived" on this route (see isArchivedRoute) —
-                no dropdown to switch away from it, so the URL never drifts
-                out of sync with what's on screen. */}
+          {!!notice && (
+            <SABanner tone="success" title={notice} style={{ marginBottom: 16 }}>
+              <Pressable onPress={() => setNotice(null)} accessibilityRole="button"><Text style={styles.link}>Dismiss</Text></Pressable>
+            </SABanner>
+          )}
+
+          {!isArchivedRoute && (
+            <TransferRequestsPanel
+              data={transfers}
+              onViewStudent={(id) => openDetails(id)}
+              onApprove={(id) => transferAction(() => schoolAdminStudentsService.reviewTransfer(id, 'approve', user!.email), 'Transfer approved. The student has moved to the new school.')()}
+              onReject={(id) => transferAction(() => schoolAdminStudentsService.reviewTransfer(id, 'reject', user!.email), 'Transfer request rejected.')()}
+              onCancel={(id) => transferAction(() => schoolAdminStudentsService.cancelTransfer(id, user!.email), 'Transfer request cancelled.')()}
+            />
+          )}
+
+          {/* Search, filters and Add Student */}
+          <View style={[styles.toolbar, isMobile && styles.toolbarMobile]}>
+            <View style={[styles.search, isMobile && styles.searchMobile]}>
+              <Feather name="search" size={18} color={colors.textDim} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search by name, admission no, or email…"
+                placeholderTextColor={colors.textDim}
+                style={styles.searchInput}
+                accessibilityLabel="Search students by name, admission number or email"
+                testID="students-search"
+              />
+              {!!query && (
+                <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
+                  <Feather name="x" size={16} color={colors.textDim} />
+                </Pressable>
+              )}
+            </View>
+            <View style={[styles.filters, isMobile && styles.filtersMobile]}>
+              {curriculumOptions.length > 1 && (
+                <View style={isMobile ? styles.filterCell : undefined}>
+                  <FilterDropdown label="All curricula" value={curriculumFilter} onChange={setCurriculumFilter} options={curriculumOptions} colors={colors} />
+                </View>
+              )}
+              <View style={isMobile ? styles.filterCell : undefined}>
+                <FilterDropdown label="All grades" value={gradeFilter} onChange={setGradeFilter} options={gradeOptions} colors={colors} />
+              </View>
+              <View style={isMobile ? styles.filterCell : undefined}>
+                <FilterDropdown label="All sections" value={sectionFilter} onChange={setSectionFilter} options={sectionOptions} colors={colors} />
+              </View>
+              {!isArchivedRoute && (
+                <View style={isMobile ? styles.filterCell : undefined}>
+                  <FilterDropdown label="All statuses" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} options={statusOptions} colors={colors} />
+                </View>
+              )}
+            </View>
             {!isArchivedRoute && (
-              <FilterDropdown label="All statuses" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} options={statusOptions} colors={colors} />
+              <View style={[styles.addWrap, isMobile && { alignSelf: 'stretch', marginLeft: 0 }]}>
+                <AddStudentMenu onChoose={onAddChoice} />
+              </View>
             )}
-            <Text style={styles.resultsCount}>{total} result{total === 1 ? '' : 's'}</Text>
           </View>
 
-          {selected.size === 0 && !isArchivedRoute && items.length > 0 && (
-            <Text style={styles.promoteHint}>
-              To promote students to the next grade, select them below, then tap Promote Students.
-            </Text>
+          <View style={styles.resultsRow}>
+            <Text style={styles.resultsText} accessibilityLiveRegion="polite">{total} result{total === 1 ? '' : 's'}</Text>
+            {filtersActive && (
+              <Pressable onPress={clearFilters} accessibilityRole="button"><Text style={styles.link}>Clear filters</Text></Pressable>
+            )}
+          </View>
+
+          {selected.size === 0 && !isArchivedRoute && items.length > 0 && isDesktop && (
+            <Text style={styles.hint}>To promote students to the next grade, select them below, then choose Promote Students.</Text>
           )}
 
           {selected.size > 0 && (
@@ -247,116 +277,52 @@ export default function SchoolAdminStudentsScreen({ navigation, route }: any) {
           )}
 
           {loading ? (
-            <ActivityIndicator color={colors.accentYellow} style={{ marginTop: 40 }} />
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
           ) : error ? (
-            <View style={styles.emptyBox}>
-              <Feather name="alert-circle" size={28} color={colors.textDim} />
-              <Text style={styles.emptyText}>{error}</Text>
-              <TouchableOpacity onPress={() => { setLoading(true); load(); }} style={styles.retryBtn} accessibilityRole="button">
-                <Text style={styles.retryText}>Retry</Text>
-              </TouchableOpacity>
+            <View style={styles.empty}>
+              <SABanner tone="error" title="Couldn’t load students">{error}</SABanner>
+              <SAButton variant="secondary" label="Retry" icon="refresh-cw" onPress={() => { setLoading(true); refreshAll(); }} />
             </View>
           ) : items.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Feather name="users" size={28} color={colors.textDim} />
+            <View style={styles.empty}>
+              <Feather name="users" size={32} color={colors.textDim} />
               <Text style={styles.emptyText}>
-                {total === 0
-                  ? (isArchivedRoute ? 'No archived students.' : 'No students yet. Add your first student to get started.')
-                  : 'No students match your filters.'}
+                {total === 0 && !filtersActive
+                  ? (isArchivedRoute ? 'No archived students.' : 'No students yet. Use Add Student to add your first student.')
+                  : 'No students match your search or filters.'}
               </Text>
+              {filtersActive && <SAButton variant="secondary" label="Clear filters" onPress={clearFilters} />}
             </View>
-          ) : compactRows ? (
-            items.map((s) => {
-              const tint = statusTint(colors, s.status);
-              return (
-                <TouchableOpacity key={s.id} style={styles.card} onPress={() => openDetail(s.id)} activeOpacity={0.7}>
-                  <View style={styles.avatar}><Text style={styles.avatarText}>{(s.name || '?').slice(0, 2).toUpperCase()}</Text></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.cardName} numberOfLines={1}>{s.name}</Text>
-                    <Text style={styles.cardMeta} numberOfLines={1}>
-                      {[s.grade, s.section, s.admissionNumber].filter(Boolean).join('  ·  ') || '—'}
-                    </Text>
-                  </View>
-                  <StatusPill label={STATUS_LABEL[s.status]} tint={tint} />
-                </TouchableOpacity>
-              );
-            })
           ) : (
-            <View style={styles.table}>
-              <View style={styles.theadRow}>
-                <View style={styles.thCheckCol}>
-                  <Pressable onPress={toggleSelectAll} style={styles.checkbox} accessibilityRole="checkbox" accessibilityLabel="Select all students">
-                    <Feather name={selected.size === items.length ? 'check-square' : 'square'} size={15} color={selected.size === items.length ? colors.accentYellow : colors.textDim} />
-                  </Pressable>
-                </View>
-                <View style={styles.thNameCol}>{renderSortHeader('Student', 'name')}</View>
-                <View style={styles.thAdmCol}>{renderSortHeader('Admission No', 'admissionNumber')}</View>
-                <View style={styles.thGradeCol}>{renderSortHeader('Grade · Section', 'grade')}</View>
-                <View style={styles.thStatusCol}><Text style={[styles.thText, styles.thStatic]}>Status</Text></View>
-                <View style={styles.thJoinedCol}><Text style={[styles.thText, styles.thStatic]}>Last Active</Text></View>
-              </View>
-              {items.map((s, i) => {
-                const tint = statusTint(colors, s.status);
-                const isSel = selected.has(s.id);
-                return (
-                  <Pressable
-                    key={s.id}
-                    onPress={() => openDetail(s.id)}
-                    style={({ hovered }: any) => [
-                      styles.tr, i === items.length - 1 && styles.trLast,
-                      Platform.OS === 'web' && hovered && { backgroundColor: colors.cardHover },
-                      isSel && { backgroundColor: `${colors.accentYellow}0D` },
-                    ]}
-                  >
-                    <View style={styles.thCheckCol}>
-                      <Pressable
-                        onPress={(e: any) => { e.stopPropagation?.(); toggleSelect(s.id); }}
-                        style={styles.checkbox}
-                        accessibilityRole="checkbox"
-                        accessibilityLabel={`Select ${s.name}`}
-                      >
-                        <Feather name={isSel ? 'check-square' : 'square'} size={15} color={isSel ? colors.accentYellow : colors.textDim} />
-                      </Pressable>
-                    </View>
-                    <View style={styles.thNameCol}>
-                      <View style={styles.nameCell}>
-                        <View style={styles.avatar}><Text style={styles.avatarText}>{(s.name || '?').slice(0, 2).toUpperCase()}</Text></View>
-                        <View style={{ minWidth: 0, flexShrink: 1 }}>
-                          <Text style={styles.tdName} numberOfLines={1} {...({ title: s.name } as any)}>{s.name || '—'}</Text>
-                          <Text style={styles.tdEmail} numberOfLines={1} {...({ title: s.email } as any)}>{s.email}</Text>
-                        </View>
-                      </View>
-                    </View>
-                    <View style={styles.thAdmCol}>
-                      <Text style={styles.td} numberOfLines={1}>{s.admissionNumber || '—'}</Text>
-                    </View>
-                    <View style={styles.thGradeCol}>
-                      <Text style={styles.td} numberOfLines={1}>{[s.grade, s.section].filter(Boolean).join(' · ') || '—'}</Text>
-                    </View>
-                    <View style={styles.thStatusCol}>
-                      <StatusPill label={STATUS_LABEL[s.status]} tint={tint} style={{ alignSelf: 'flex-start' }} />
-                    </View>
-                    <View style={styles.thJoinedCol}>
-                      <Text style={styles.td} numberOfLines={1}>{formatLastActive(s.lastActiveAt)}</Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <>
+              <StudentsTable
+                items={items}
+                selected={selected}
+                onToggle={toggleSelect}
+                onToggleAll={toggleSelectAll}
+                sortKey={sortKey}
+                sortAsc={sortAsc}
+                onSort={toggleSort}
+                onView={(id) => openDetails(id)}
+                onEdit={(id) => openDetails(id, true)}
+                selectable={isDesktop}
+              />
+              <StudentsPagination page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={setPageSize} />
+            </>
           )}
         </ScrollView>
       </View>
 
-      <StudentDetailDrawer
-        visible={!!detailId}
-        loading={detailLoading}
-        detail={detail}
-        colors={colors}
-        onClose={() => { setDetailId(null); setDetail(null); }}
-        onChangeStatus={changeDetailStatus}
-        onSave={saveDetailEdits}
-        onDelete={deleteDetailStudent}
-      />
+      {!!user?.email && (
+        <AddExistingStudentModal
+          visible={existingOpen}
+          adminEmail={user.email}
+          onClose={() => setExistingOpen(false)}
+          onChanged={refreshAll}
+          onViewStudent={(id) => openDetails(id)}
+          onAddNew={() => navigation.navigate('SchoolAdminAddStudent')}
+        />
+      )}
 
       <PromoteDialog
         visible={promoteOpen}
@@ -514,77 +480,51 @@ function PromoteDialog({ visible, allStudents, preselectedIds, facetGrades, face
 function makeStyles(colors: AppColors) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bgDark },
-    content: { padding: spacing.xl, paddingBottom: 60, width: '100%' },
-    filterRow: { flexDirection: 'row', gap: 10, marginBottom: spacing.lg, flexWrap: 'wrap', alignItems: 'center', zIndex: 10, position: 'relative' },
-    resultsCount: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, marginLeft: 'auto' },
-    promoteHint: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, marginBottom: spacing.sm, fontStyle: 'italic' },
+    content: { padding: spacing.xxl, paddingBottom: 60, width: '100%', maxWidth: 1600, alignSelf: 'center' },
+    contentMobile: { padding: spacing.lg },
+    contentTV: { padding: spacing.xxxl, maxWidth: 2200 },
+    link: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.primary, textDecorationLine: 'underline' },
 
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-    chip: { borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.bgDark, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-    chipActive: { backgroundColor: colors.accentYellow, borderColor: colors.accentYellow },
-    chipText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
-    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
-
-    table: { backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.md, overflow: 'hidden', zIndex: 1, position: 'relative' },
-    theadRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.borderColor, backgroundColor: colors.cardHover, paddingVertical: 4 },
-    th: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.sm },
-    thHovered: { backgroundColor: colors.cardDark },
-    thText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: colors.textDim },
-    thTextActive: { color: colors.textHeading },
-    thStatic: { paddingVertical: 10, paddingHorizontal: 12 },
-    thCheckCol: { width: 40, alignItems: 'center' },
-    thNameCol: { flex: 3, minWidth: 200 },
-    thAdmCol: { flex: 1.2, minWidth: 90 },
-    thGradeCol: { flex: 1.3, minWidth: 110 },
-    thStatusCol: { flex: 1, minWidth: 90 },
-    thJoinedCol: { flex: 1.5, minWidth: 120 },
-    tr: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.borderColor, paddingVertical: 8 },
-    trLast: { borderBottomWidth: 0 },
-    checkbox: { padding: 4 },
-    nameCell: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
-    td: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted, paddingHorizontal: 12 },
-    tdName: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading, flexShrink: 1 },
-    tdEmail: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, marginTop: 1 },
-
-    card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 6 },
-    cardName: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
-    cardMeta: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted, marginTop: 1 },
-
-    avatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: `${colors.primary}22` },
-    avatarText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.primary },
-
-    emptyBox: { alignItems: 'center', paddingTop: 56, gap: 10, paddingHorizontal: 24 },
-    emptyText: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 19 },
-    retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderColor },
-    retryText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.accentYellow },
-
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-    formCard: { backgroundColor: colors.cardDark, borderRadius: 20, borderWidth: 1, borderColor: colors.borderColor, padding: 24, width: '100%', maxWidth: 460 },
-    drawerCard: { backgroundColor: colors.cardDark, borderRadius: 20, borderWidth: 1, borderColor: colors.borderColor, padding: 24, width: '100%', maxWidth: 420 },
-    formHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-    formTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: '700', color: colors.textHeading, flexShrink: 1 },
-    formLabel: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted, marginBottom: 5, marginTop: 8 },
-    formInput: {
-      fontFamily: fonts.serif, fontSize: 14, color: colors.textMain,
-      borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm,
-      paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.bgDark,
+    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12, zIndex: 20, position: 'relative' },
+    toolbarMobile: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+    search: {
+      flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexBasis: 280, maxWidth: 440, minHeight: 44,
+      backgroundColor: colors.cardDark, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 14,
     },
-    formHint: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim, marginTop: 6, lineHeight: 16 },
-    formError: { fontFamily: fonts.serif, fontSize: 14, color: colors.accentRed, marginTop: 12 },
-    formFooter: { flexDirection: 'row', gap: 10, marginTop: 18 },
-    formCancelBtn: { minHeight: 44, justifyContent: 'center', flex: 1, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingVertical: 11, alignItems: 'center' },
-    formCancelText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '600', color: colors.textMuted },
-    formSubmitBtn: { minHeight: 44, justifyContent: 'center', flex: 1, backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingVertical: 11, alignItems: 'center' },
-    formSubmitText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    // In the phone column, flexBasis would set the height, so drop it there.
+    searchMobile: { maxWidth: undefined, flexBasis: 'auto', flexGrow: 0 },
+    searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.sans, fontSize: 15, color: colors.textMain, paddingVertical: 10 },
+    filters: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+    filtersMobile: { display: 'flex' as any, flexDirection: 'row', flexWrap: 'wrap' },
+    filterCell: { flexBasis: '48%' as any, flexGrow: 1 },
+    addWrap: { marginLeft: 'auto' },
+    resultsRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 12 },
+    resultsText: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
+    hint: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted, marginBottom: spacing.sm },
+    empty: { alignItems: 'center', paddingTop: 48, gap: 14, paddingHorizontal: 24 },
+    emptyText: { fontFamily: fonts.sans, fontSize: 15, color: colors.textMuted, textAlign: 'center', lineHeight: 21 },
 
-    credCard: { backgroundColor: colors.cardDark, borderRadius: 20, borderWidth: 1, borderColor: colors.borderColor, padding: 26, width: '100%', maxWidth: 380, alignItems: 'center', gap: 4 },
-    credIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-    credTitle: { fontFamily: fonts.serif, fontSize: 17, fontWeight: '700', color: colors.textHeading },
-    credSub: { fontFamily: fonts.serif, fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 17, marginBottom: 12 },
-    credRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.borderColor },
-    credLabel: { fontFamily: fonts.serif, fontSize: 14, color: colors.textDim },
-    credValue: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.textHeading },
-    credDoneBtn: { minHeight: 44, justifyContent: 'center', marginTop: 16, backgroundColor: colors.accentYellow, borderRadius: radius.sm, paddingVertical: 10, paddingHorizontal: 28 },
-    credDoneText: { fontFamily: fonts.serif, fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+    // Promote dialog
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+    chip: { borderWidth: 1, borderColor: colors.borderColor, backgroundColor: colors.bgDark, borderRadius: 999, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
+    chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    chipText: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    chipTextActive: { color: colors.onPrimary, fontWeight: '700' },
+    overlay: { flex: 1, backgroundColor: 'rgba(20,12,6,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+    drawerCard: { backgroundColor: colors.cardDark, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderColor, padding: 24, width: '100%', maxWidth: 460 },
+    formHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+    formTitle: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.textHeading, flexShrink: 1 },
+    formLabel: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '700', color: colors.textHeading, marginBottom: 5, marginTop: 10 },
+    formInput: {
+      fontFamily: fonts.sans, fontSize: 15, color: colors.textMain, minHeight: 44,
+      borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, paddingHorizontal: 12, backgroundColor: colors.bgDark,
+    },
+    formHint: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted, marginTop: 8, lineHeight: 20 },
+    formError: { fontFamily: fonts.sans, fontSize: 14, color: colors.accentRed, marginTop: 12 },
+    formFooter: { flexDirection: 'row', gap: 10, marginTop: 18 },
+    formCancelBtn: { minHeight: 44, justifyContent: 'center', flex: 1, borderWidth: 1, borderColor: colors.borderColor, borderRadius: radius.sm, alignItems: 'center' },
+    formCancelText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.textHeading },
+    formSubmitBtn: { minHeight: 44, justifyContent: 'center', flex: 1, backgroundColor: colors.primary, borderRadius: radius.sm, alignItems: 'center' },
+    formSubmitText: { fontFamily: fonts.sans, fontSize: 15, fontWeight: '700', color: colors.onPrimary },
   });
 }
