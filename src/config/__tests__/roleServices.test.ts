@@ -25,8 +25,8 @@ test.each([
   for (const name of expected as string[]) expect(has(list as string[], name)).toBe(true);
 });
 
-test('only Render service URLs (local dev and the legacy monolith are never pinged)', () => {
+test('only live service URLs (local dev and the legacy monolith are never pinged)', () => {
   for (const url of [...STUDENT_SERVICES, ...PARENT_SERVICES, ...TEACHER_SERVICES]) {
-    expect(url).toMatch(/^https:\/\/aivorah-[a-z0-9-]+\.onrender\.com$/);
+    expect(url).toMatch(/^https:\/\/aivorah-[a-z0-9-]+\.(onrender\.com|[a-z0-9-]+\.run\.app)$/);
   }
 });

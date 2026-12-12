@@ -1,5 +1,6 @@
 import { USE_LOCAL_SERVICES } from './localServices';
 import { Platform } from 'react-native';
+import { liveServiceUrl } from './cloudRun';
 
 // Teacher Students microservice (aivorah-students-service) — roster-management
 // endpoints (create/link/remove/promote/bulk-import students), extracted from
@@ -13,7 +14,7 @@ declare const __DEV__: boolean;
 // 2026-09-18: migrated to a new Render account (old account suspended for
 // billing). Temporary URL — Render appended a random suffix since the
 // original name is still claimed by the suspended account.
-const LIVE_SERVICE = 'https://aivorah-students-service-1.onrender.com';
+const LIVE_SERVICE = liveServiceUrl('aivorah-students-service', 'https://aivorah-students-service-1.onrender.com');
 
 // EXPO_PUBLIC_STUDENTS_URL points only this service elsewhere (e.g. a local copy).
 const STUDENTS_SERVER_URL =

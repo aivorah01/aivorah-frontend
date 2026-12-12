@@ -1,5 +1,6 @@
 import { USE_LOCAL_SERVICES } from './localServices';
 import { Platform } from 'react-native';
+import { liveServiceUrl } from './cloudRun';
 
 // Teacher Dashboard microservice (aivorah-teacher-dashboard-service) —
 // student list / insights / recent-activity, extracted from the ai-mentor
@@ -11,7 +12,7 @@ import { Platform } from 'react-native';
 // original name is still claimed by the suspended account.
 declare const __DEV__: boolean;
 
-const LIVE_SERVICE = 'https://aivorah-teacher-dashboard-service-6lu3.onrender.com';
+const LIVE_SERVICE = liveServiceUrl('aivorah-teacher-dashboard-service', 'https://aivorah-teacher-dashboard-service-6lu3.onrender.com');
 
 const TEACHER_DASHBOARD_SERVER_URL =
   USE_LOCAL_SERVICES ? 'http://localhost:3016' : LIVE_SERVICE;
